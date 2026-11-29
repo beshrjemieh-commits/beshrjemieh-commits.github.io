@@ -614,3 +614,7 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .hd .pchw .pcx{flex:none;width:28px;height:28px;border:0;border-radius:14px;background:#F1F5F9;color:#64748B;display:flex;align-items:center;justify-content:center;cursor:pointer}.hd .pchw .pcx .ph{width:14px;height:14px}
 #spush .pk{justify-content:flex-start;padding:0 14px}#spush .pk span{flex:1;text-align:start}
 .hld{align-items:center;gap:10px}.hld>span{flex:1;min-width:0}.hclr{border:0;background:#F1F5F9;color:#0F172A;border-radius:10px;min-height:44px;padding:0 14px;font:500 14px "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;cursor:pointer}.hldn{margin:8px 2px 0;font-size:12px}
+/* v211 guessed size + check price/size */
+.psz{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.psz small{color:#64748B;font-size:12px}.pszb{display:inline-flex;align-items:center;gap:4px;border:0;background:#EFF6FF;color:#2563EB;font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;min-height:32px}.pszb svg{width:14px;height:14px}.pszb.on{background:#2563EB;color:#fff}.pszi{font:inherit;font-size:16px;border:1px solid #CBD5E1;border-radius:10px;padding:6px 10px;width:130px}
+.gapb.pchk{background:#FEF3C7;color:#92400E}.gapb.pchk svg{color:#D97706}.ptsv.pchk{color:#B45309}
+.ppp.pck b{color:#0F172A}
