@@ -84,9 +84,10 @@ const SMS_CAT=[["carcare",/(car wash|مغسلة|tire|tyre|كفرات|زيوت|oi
 // log-sms v3.8 (server, FROZEN 2026-11-26, Security PASS; wallet/bank-setup/log-sms-v3.sql), mirrored line for line for the offline paste path and the AI pass.
 // With an ad word present: (a) labelled amount before the first ad word = real purchase; (b) a purchase alert in the first 20 chars + masked card or "at/لدى shop"
 // + amount before the first ad word, and no prize/cashback word = real purchase; else masked card or early purchase word + amount = "check this" (pay); else skip
+const noLink=t=>String(t).replace(/https?:\/\/\S+/gi," ");
 const SMS_AD=/(\bwin\b|\bwinners?\b|\bprizes?\b|\boffers?\b|\bchance\b|competition|\bdraw\b|lucky|jackpot|\ba million\b|millionaire|giveaway|\bpromo|اربح|إربح|فرصة|فرصه|جائزة|جائزه|جوائز|مسابقة|مسابقه|السحب على|مليون ريال|المليون|هدية مجانية|cash ?back|\bdeals?\b|(white|yellow|black) friday|ts ?& ?cs|t ?& ?c|terms and conditions|valid (from|until|till|to)|استرداد نقدي|كاش ?باك|عروض|الجمعة البيضاء|خصم [0-9]+ ?%|[0-9]+ ?% (off|cashback|discount|خصم))/i;
 const SMS_BUY=/(شراء|purchase|\bpos\b|withdraw|مدفوعات|payment|used for|\bspent\b|\bpaid\b|\bcharged\b|\bdebited\b|تم خصم|خصم من|تم استخدام بطاقة)/i,CARD_RE=/(\*+\s?[0-9]{3,4}|[xX]{2,}[0-9]{3,4})/;
-const smsAdK=t=>{t=AR_D(t);const ai=t.search(SMS_AD);if(ai<0)return "";
+const smsAdK=t=>{t=noLink(AR_D(t));const ai=t.search(SMS_AD);if(ai<0)return "";
  const buy=/(شراء|purchase|\bpos\b|سحب|withdraw|مدفوعات|payment|used for|\bspent\b|\bpaid\b|\bcharged\b|\bdebited\b|تم خصم|خصم من|تم استخدام بطاقة)/i.test(t)&&!/(السحب على|\bdraw\b)/i.test(t),pi=t.search(SMS_BUY);
  if(buy){const li=t.search(/(مبلغ|المبلغ|بمبلغ|amount|\bamt\b)\s*[:：]?\s*(SAR|SR|ر\.?\s?س\.?|ريال)?\s*[0-9]/i);if(li>=0&&li<ai)return "";
   const am=t.search(/(SAR|SR|ر\.?\s?س|ريال|مبلغ|amount|\bamt\b)\s*[:：]?\s*[0-9]|[0-9][0-9,]*(\.[0-9]+)?\s*(SAR|SR|ر\.?\s?س|ريال)/i);
@@ -97,15 +98,18 @@ const smsAd=t=>!!smsAdK(t),smsCard=t=>smsAdK(t)=="pay";
 // installment due, will be deducted, مستحق, تذكير, يرجى السداد, سيتم خصم...) are never logged unless the text says the money already left (تم خصم/debited/paid).
 const SMS_DUE=/(\bdue\b|overdue|reminder|\bremind|kindly pay|please pay|pay (?:before|by)|payment is due|installment|instalment|outstanding|will be (?:deducted|debited|charged)|upcoming|مستحق|استحقاق|تذكير|نذكر|يرجى (?:السداد|سداد|الدفع)|نرجو (?:السداد|سداد)|الرجاء (?:السداد|سداد)|سداد (?:القسط|المبلغ المستحق)|قسط|موعد السداد|قبل تاريخ|متأخر|سيتم (?:خصم|الخصم|سحب))/i;
 const SMS_DONE=/((?<!سي)تم خصم|تم سداد|تم الدفع|تمت عملية|تم استخدام بطاقة|\bdebited\b(?! on)|has been paid|was paid|paid successfully|successfully paid|deducted from|شراء|purchase|\bpos\b)/i;
-const smsDue=t=>{t=AR_D(t);return SMS_DUE.test(t)&&!SMS_DONE.test(t)};
+const smsDue=t=>{t=noLink(AR_D(t));return SMS_DUE.test(t)&&!SMS_DONE.test(t)};
+// 2026-11-29 (Beshr, mirrors server log_sms v3.10): a "new bill issued" notice (STC 575) is not spending unless it says it was paid/bought. Links are stripped first (an STC link held "payment").
+const SMS_BILL=/(صدور فاتور|فاتورة جديدة|فاتوره جديده|إصدار فاتور|اصدار فاتور|new bill|bill (has been |was )?issued|your bill (is|of))/i,SMS_BILLPAID=/(شراء|purchase|\bpos\b|مدى|mada|تم خصم|خصم من|\bpaid\b|\bdebited\b|تم سداد|تم الدفع)/i;
+const smsBill=t=>{t=noLink(AR_D(t));return SMS_BILL.test(t)&&!SMS_BILLPAID.test(t)};
 const smsCat=t=>{for(const [k,re] of SMS_CAT)if(re.test(t))return k;return "flex"};
 const smsIn=t=>/(حوالة واردة|إيداع|ايداع|استرداد|credit(ed)?\b|deposit|refund|incoming|received|راتب|salary)/i.test(t)&&!/(شراء|purchase|\bpos\b|سحب|withdraw|مدفوعات|payment)/i.test(t);
 // 2026-11-25 (Beshr): a credit card message gave the "Available Credit Limit" as the cost. Balance/limit figures are dropped first, and the labelled amount wins.
 const smsAmt=t=>{t=String(t);const L=t.match(/(?:مبلغ|المبلغ|بمبلغ|amount|amt)\s*[:：]?\s*(?:SAR|SR|ر\.?\s?س\.?|ريال|⃁)?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);if(L&&parseFloat(L[1].replace(/,/g,""))>0)return parseFloat(L[1].replace(/,/g,""));t=t.replace(/(available|\bavail\b|\bavl\b|balance|\bbal\b|limit|رصيد|المتاح|متاح|الحد)((?!مبلغ|amount)[^0-9\n]){0,40}[0-9][0-9,]*(\.[0-9]+)?/gi," ");for(const re of [/(?:SAR|SR|ر\.?\s?س\.?|ريال|⃁)\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i,/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:SAR|SR|ر\.?\s?س\.?|ريال)/i]){const m=t.match(re);if(m){const v=parseFloat(m[1].replace(/,/g,""));if(v>0)return v}}return null};
 const smsWho=t=>{const m=t.match(/(?:لدى|من عند|من(?=\s*[:：])|في متجر|التاجر|لـ|merchant|\bat\b|\bfrom\b)\s*[:：]?\s*([^\n;:]{2,40})/i);return m?m[1].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"").trim():""};
-function readSms(raw){const t=AR_D(raw).replace(/\r/g,"").trim();if(!t)return [];let b=t.split(/\n\s*\n+/).map(x=>x.trim()).filter(Boolean);
+function readSms(raw){const t=noLink(AR_D(raw)).replace(/\r/g,"").trim();if(!t)return [];let b=t.split(/\n\s*\n+/).map(x=>x.trim()).filter(Boolean);
  if(b.length==1){const p=t.split(/\n(?=(?:شراء|purchase|pos purchase|سحب|مدفوعات|payment|online purchase|عملية شراء|حوالة))/i);if(p.length>1)b=p.map(x=>x.trim()).filter(Boolean)}
- return b.map(x=>{const a=smsAmt(x);if(!a||smsIn(x)||smsAd(x)||smsDue(x))return null;const w=smsWho(x);return {amount:Math.round(a*100)/100,note:(w||x.split("\n")[0].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"")).slice(0,60),cat:smsCat(w+" "+x)}}).filter(Boolean)}
+ return b.map(x=>{const a=smsAmt(x);if(!a||smsIn(x)||smsAd(x)||smsDue(x)||smsBill(x))return null;const w=smsWho(x);return {amount:Math.round(a*100)/100,note:(w||x.split("\n")[0].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"")).slice(0,60),cat:smsCat(w+" "+x)}}).filter(Boolean)}
 // ?sms=<text> from the iPhone Shortcut: kept until the app has its data, then logged automatically (with Undo)
 let SMS_LINK=null;try{const u=new URL(location.href),v=u.searchParams.get("sms");if(v!==null){u.searchParams.delete("sms");history.replaceState(null,"",u.pathname+u.search+u.hash);SMS_LINK=v}}catch(e){}
 async function load(){
@@ -179,7 +183,7 @@ let SHOPS=null;const shopsOf=async()=>{if(SHOPS)return SHOPS;try{const r=await s
 async function aiReadSms(list,ex){const cm=(await shopsOf()).slice(0,150).map(x=>`${x.shop} -> ${x.cat}, usually ${x.usual} SAR`).join("\n");const cats=LOG_CATS.filter(k=>BY[k]).map(k=>`${k} = ${(BY[k]||{}).s||k}`).join("\n"),seen={};
  ex.forEach(x=>{const n=norm(x.note).toLowerCase();if(n.length>2&&!seen[n]&&x.cat!="flex")seen[n]=x.cat});const hist=Object.entries(seen).slice(0,60).map(([n,c])=>`${n} -> ${c}`).join("\n");
  const o=await aiJSON(`These are bank SMS messages from Saudi Arabia (Arabic or English). For each one, read the payment.
-Return ONLY JSON: {"items":[{"i":<index>,"skip":<true if it is not money he spent: money coming in, salary, refund, OTP, ad, or no amount>,"amount":<number in SAR>,"shop":"<short shop name, as written>","cat":"<one key from the list>"}]}
+Return ONLY JSON: {"items":[{"i":<index>,"skip":<true if it is not money he spent: money coming in, salary, refund, OTP, ad, a payment reminder, a new bill notice that does not say it was paid, or no amount>,"amount":<number in SAR>,"shop":"<short shop name, as written>","cat":"<one key from the list>"}]}
 Categories:
 ${cats}
 His own past costs (shop -> category), follow these when the shop matches:
@@ -716,7 +720,7 @@ function start(m,soft){
   try{const texts=q.map(x=>x.raw||`${x.note} SAR ${x.amount}`).concat(r.map(x=>x.msg||""));const out=await aiReadSms(texts,m.ex);let changed=0;
    for(const it of out){const i=+it.i;if(!(i>=0&&i<texts.length))continue;const cat=LOG_CATS.includes(it.cat)?it.cat:"flex";
     if(i<q.length){const x=q[i],d=Object.assign({},x);delete d.id;if(it.skip&&x.cat=="flex"&&!(x.amount>0)){continue}d.aiDone=true;d.ai={amount:+it.amount||0,shop:String(it.shop||"").slice(0,60),cat};{const ia=Math.round((+it.amount||0)*100)/100,inMsg=ia>0&&(AR_D(String(x.raw||""))).replace(/,/g,"").split(/[^0-9.]+/).some(n=>+n==ia);if(inMsg&&!x.edited&&ia!=+x.amount){d.read=d.read||{amount:x.amount,cat:x.cat,note:x.note};d.amount=ia}}if(cat!="flex")d.cat=cat;if(it.shop)d.note=String(it.shop).slice(0,60);await put("expenses",x.id,d);changed++}
-    else{const x=r[i-q.length];if(smsAd(x.msg||"")&&smsCard(x.msg||""))await put("smscheck","chk-r"+x.id,{msg:String(x.msg||"").slice(0,500),kind:"pay",date:x.date||ymd(new Date())});else if(!it.skip&&+it.amount>0&&!smsAd(x.msg||""))await put("expenses","sms-ai-"+x.id,{date:x.date||ymd(new Date()),amount:Math.round(+it.amount*100)/100,cat,note:String(it.shop||"Bank SMS").slice(0,60),createdAt:Date.now(),src:"sms",aiDone:true,raw:String(x.msg||"").slice(0,300),ai:{amount:+it.amount||0,shop:String(it.shop||"").slice(0,60),cat}});await del("smsraw",x.id);changed++}}
+    else{const x=r[i-q.length];if(smsAd(x.msg||"")&&smsCard(x.msg||""))await put("smscheck","chk-r"+x.id,{msg:String(x.msg||"").slice(0,500),kind:"pay",date:x.date||ymd(new Date())});else if(!it.skip&&+it.amount>0&&!smsAd(x.msg||"")&&!smsDue(x.msg||"")&&!smsBill(x.msg||""))await put("expenses","sms-ai-"+x.id,{date:x.date||ymd(new Date()),amount:Math.round(+it.amount*100)/100,cat,note:String(it.shop||"Bank SMS").slice(0,60),createdAt:Date.now(),src:"sms",aiDone:true,raw:String(x.msg||"").slice(0,300),ai:{amount:+it.amount||0,shop:String(it.shop||"").slice(0,60),cat}});await del("smsraw",x.id);changed++}}
    q.forEach(x=>{if(!out.some(it=>+it.i==q.indexOf(x))){const d=Object.assign({},x);delete d.id;d.aiDone=true;put("expenses",x.id,d).catch(()=>{})}});
    if(changed)reload()}catch(e){}window._smsBusy=0};
  window._smsLog=async raw=>{const its=readSms(raw);if(!its.length){toast(tx("No payment found in the bank message","ما لقيت مبلغ دفع في رسالة البنك"));return}
