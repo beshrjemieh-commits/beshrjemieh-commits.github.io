@@ -957,13 +957,17 @@ ${q}`;
   window._setSize=async(k,v)=>{const S=Object.assign({},(m._R.set||{}).sizes||{});delete S.id;delete S.user_id;v=norm(v).slice(0,30);if(v)S[k]=v;else delete S[k];try{await put("settings","sizes",S);m._R.set.sizes=S;try{saveCache(m._R)}catch(e){}toast(tx("Size saved","انحفظ الحجم"));reload()}catch(e){toast(tx("Couldn't save","ما انحفظ"))}};
   // v212: his older price rows get the shared name once (max once a day, 300 rows a run); list and size settings follow the new key
   window._nameAll=async()=>{try{if(localStorage.getItem("nm-day")==m.today)return;localStorage.setItem("nm-day",m.today)}catch(e){}
-   const rows=(m._R.by.prices||[]).filter(x=>x&&x.id&&x.item&&!x.lk).slice(0,300);if(!rows.length)return;let mp;try{mp=await nameItems(rows)}catch(e){return}
-   const mv={};let n=0;for(const x of rows){const nm=named(x,mp);if(!nm)continue;const d=Object.fromEntries(Object.entries(x).filter(([k])=>k!="id"&&k!="user_id"));
-    try{await put("prices",x.id,Object.assign(d,nm));n++;const o=keyOf(x),k=keyOf(nm);if(o!=k)mv[o]=k}catch(e){}}
+   let tr={};try{tr=JSON.parse(localStorage.getItem("nm-tried")||"{}")}catch(e){}const wk=Date.now()-7*864e5;Object.keys(tr).forEach(k=>{if(tr[k]<wk)delete tr[k]});
+   const rows=(m._R.by.prices||[]).filter(x=>x&&x.id&&x.item&&!x.lk&&!tr[x.id]).slice(0,300);if(!rows.length)return;let mp;try{mp=await nameItems(rows)}catch(e){return}
+   // rows the server could not name wait a week, so rows past the first 300 get their turn
+   rows.forEach(x=>{if(!named(x,mp))tr[x.id]=Date.now()});try{localStorage.setItem("nm-tried",JSON.stringify(tr))}catch(e){}
+   const mv={},hasSz={};let n=0;for(const x of rows){const nm=named(x,mp);if(!nm)continue;const d=Object.fromEntries(Object.entries(x).filter(([k])=>k!="id"&&k!="user_id"));
+    try{await put("prices",x.id,Object.assign(d,nm));n++;const o=keyOf(x),k=keyOf(nm);if(o!=k){mv[o]=k;if(nm.size)hasSz[k]=1}}catch(e){}}
    if(Object.keys(mv).length){const st=m._R.set||{},noId=o=>{const c=Object.assign({},o);delete c.id;delete c.user_id;return c},sh=noId(st.shopping),sz=noId(st.sizes),K=k=>mv[k]||k;
-    if((sh.keys||[]).some(k=>mv[k]))try{await put("settings","shopping",Object.assign({},sh,{keys:[...new Set((sh.keys||[]).map(K))],qty:Object.fromEntries(Object.entries(sh.qty||{}).map(([k,v])=>[K(k),v]))}))}catch(e){}
-    if(Object.keys(sz).some(k=>mv[k]))try{await put("settings","sizes",Object.fromEntries(Object.entries(sz).map(([k,v])=>[K(k),v])))}catch(e){}}
-   if(n)reload()};
+    if((sh.keys||[]).some(k=>mv[k]))try{await put("settings","shopping",Object.assign({},sh,{keys:[...new Set((sh.keys||[]).map(K))],qty:Object.entries(sh.qty||{}).reduce((q,[k,v])=>(q[K(k)]=(+q[K(k)]||0)+(+v||0),q),{})}))}catch(e){}
+    if(Object.keys(sz).some(k=>mv[k]))try{await put("settings","sizes",Object.fromEntries(Object.entries(sz).filter(([k])=>!(mv[k]&&hasSz[mv[k]])).map(([k,v])=>[K(k),v])))}catch(e){}}
+   // never close a sheet he has open: redraw once it is closed
+   const rl=()=>{const sh=document.getElementById("sheet");if(sh&&sh.classList.contains("on"))return setTimeout(rl,1000);reload()};if(n)rl()};
   setTimeout(()=>window._nameAll&&window._nameAll(),4000);
   // v186: Search results open the same product page (QA 2026-11-25)
   window._openItemK=k=>{for(const c of CATS){const x=c.mine.find(y=>y.k==k)||c.oth.find(y=>y.k==k);if(x){cur=c;openItem(x);return true}}return false};
