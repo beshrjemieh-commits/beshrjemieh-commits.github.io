@@ -2,8 +2,8 @@
 const fs=require("fs"),assert=require("assert");
 const L=fs.readFileSync(__dirname+"/../new/app.js","utf8").split("\n");
 const start=L.findIndex(l=>l.startsWith("const AR_D=")),end=L.findIndex(l=>l.startsWith("// ?sms=<text>"));
-const readSms=new Function(L.slice(start,end).join("\n")+"\nreturn {readSms,smsAd,smsIn}")();
-const {readSms:rs,smsAd,smsIn}=readSms;
+const readSms=new Function(L.slice(start,end).join("\n")+"\nreturn {readSms,smsAd,smsIn,smsDue}")();
+const {readSms:rs,smsAd,smsIn,smsDue}=readSms;
 const none=[
  ["promo EN (reported bug)","Win 10,000 SAR now! Special offer, join the draw today."],
  ["promo AR","اربح 10,000 ريال! فرصة للفوز بجائزة في مسابقة هذا الشهر"],
@@ -17,3 +17,17 @@ for(const [n,t] of none){assert.deepStrictEqual(rs(t),[],n);console.log("ok - no
 // this reader only logs spending; deposits are recognised as money in (the server log_sms logs them as income) and must not be treated as ads
 for(const [n,t] of real.slice(0,2)){assert.strictEqual(smsAd(t),false,n+" is not an ad");assert.strictEqual(smsIn(t),true,n+" is money in");console.log("ok - real deposit kept:",n)}
 assert.strictEqual(rs(real[2][1]).length,1,"purchase still logs");console.log("ok - purchase logs");
+
+// 2026-11-29: payment-due reminders are not spending (made-up texts)
+const due=[
+ ["car due EN","Reminder: your car installment of SAR 1,850.00 is due on 01/12. Please pay before the due date."],
+ ["car due AR","تذكير: قسط السيارة بمبلغ 1,850.00 ريال مستحق بتاريخ 01/12، يرجى السداد قبل تاريخ الاستحقاق"],
+ ["will be deducted AR","عميلنا العزيز، سيتم خصم مبلغ 1,850.00 ريال قسط التمويل من حسابك بتاريخ 01/12"],
+ ["bill due EN","Your credit card payment of SAR 2,300.00 is due on 05/12. Minimum due SAR 115.00"],
+];
+for(const [n,t] of due){assert.deepStrictEqual(rs(t),[],n);console.log("ok - nothing logged:",n)}
+const paid=[
+ ["installment paid AR","تم خصم مبلغ 1,850.00 ريال قسط التمويل من حسابك *1234"],
+ ["installment paid EN","SAR 1,850.00 has been debited from account *1234 for your car installment"],
+];
+for(const [n,t] of paid){assert.strictEqual(rs(t).length,1,n);console.log("ok - real payment logs:",n)}

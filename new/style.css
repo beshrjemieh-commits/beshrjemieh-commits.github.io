@@ -613,3 +613,4 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .hd .pchw .pcb .ph{flex:none;width:16px;height:16px}
 .hd .pchw .pcx{flex:none;width:28px;height:28px;border:0;border-radius:14px;background:#F1F5F9;color:#64748B;display:flex;align-items:center;justify-content:center;cursor:pointer}.hd .pchw .pcx .ph{width:14px;height:14px}
 #spush .pk{justify-content:flex-start;padding:0 14px}#spush .pk span{flex:1;text-align:start}
+.hld{align-items:center;gap:10px}.hld>span{flex:1;min-width:0}.hclr{border:0;background:#F1F5F9;color:#0F172A;border-radius:10px;min-height:44px;padding:0 14px;font:500 14px "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;cursor:pointer}.hldn{margin:8px 2px 0;font-size:12px}
