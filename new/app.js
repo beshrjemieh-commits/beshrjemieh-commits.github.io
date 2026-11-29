@@ -110,6 +110,9 @@ const smsWho=t=>{const m=t.match(/(?:لدى|من عند|من(?=\s*[:：])|في �
 function readSms(raw){const t=noLink(AR_D(raw)).replace(/\r/g,"").trim();if(!t)return [];let b=t.split(/\n\s*\n+/).map(x=>x.trim()).filter(Boolean);
  if(b.length==1){const p=t.split(/\n(?=(?:شراء|purchase|pos purchase|سحب|مدفوعات|payment|online purchase|عملية شراء|حوالة))/i);if(p.length>1)b=p.map(x=>x.trim()).filter(Boolean)}
  return b.map(x=>{const a=smsAmt(x);if(!a||smsIn(x)||smsAd(x)||smsDue(x)||smsBill(x))return null;const w=smsWho(x);return {amount:Math.round(a*100)/100,note:(w||x.split("\n")[0].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"")).slice(0,60),cat:smsCat(w+" "+x)}}).filter(Boolean)}
+// price-hold:start (2026-11-29) the daily data check lists price entries it flags as wrong in settings/review.held; they stay hidden until cleared
+const heldOf=(rev,rows)=>{const ids=new Map();(rev&&Array.isArray(rev.held)?rev.held:[]).forEach(x=>{const o=typeof x=="string"?{id:x}:x;if(o&&o.id!=null&&String(o.id))ids.set(String(o.id),o)});return {ids,list:rows.filter(r=>ids.has(String(r.id))).map(r=>Object.assign({},ids.get(String(r.id)),{row:r}))}};
+// price-hold:end
 // ?sms=<text> from the iPhone Shortcut: kept until the app has its data, then logged automatically (with Undo)
 let SMS_LINK=null;try{const u=new URL(location.href),v=u.searchParams.get("sms");if(v!==null){u.searchParams.delete("sms");history.replaceState(null,"",u.pathname+u.search+u.hash);SMS_LINK=v}}catch(e){}
 async function load(){
@@ -141,7 +144,8 @@ function model(R){
  const todayDaily=todayEx.filter(x=>LOG_CATS.slice(0,11).includes(x.cat)).reduce((a,x)=>a+x.amount,0);
  const planOf=k=>+((plan[k]||{}).plan)||0,vis=items.filter(i=>!hidden.has(i.k));
  // prices
- const prices=by.prices.map(p=>({item:norm(p.item),size:norm(p.size),store:norm(p.store).replace(/\s*\((shared|online)\)/i,m=>m),price:+p.price||0,date:String(p.date||""),createdAt:+p.createdAt||0})).filter(p=>p.item&&p.price>0);
+ const hold=heldOf(set.review,by.prices);
+ const prices=by.prices.filter(p=>!hold.ids.has(String(p.id))).map(p=>({item:norm(p.item),size:norm(p.size),store:norm(p.store).replace(/\s*\((shared|online)\)/i,m=>m),price:+p.price||0,date:String(p.date||""),createdAt:+p.createdAt||0})).filter(p=>p.item&&p.price>0);
  const groups=new Map();prices.forEach(p=>{const k=keyOf(p);if(!groups.has(k))groups.set(k,{k,item:p.item,size:p.size,recs:[]});groups.get(k).recs.push(p)});
  const photos={};(R.cphotos||[]).forEach(x=>{if(x&&x.key&&/^https:\/\//.test(x.url||""))photos[String(x.key)]=String(x.url)});by.products.forEach(x=>{if(x.key&&x.url)photos[String(x.key)]=String(x.url)});
  const G2=[...groups.values()].map(g=>{g.recs.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.createdAt-a.createdAt);const st=new Map();g.recs.forEach(r=>{if(!st.has(r.store))st.set(r.store,r)});g.stores=[...st.values()].sort((a,b)=>a.price-b.price);g.best=g.stores[0];g.last=g.recs[0];g.photo=photos[g.k]||"";g.grp=grpOf(g.recs.map(x=>x.store),g.item);
@@ -156,7 +160,7 @@ function model(R){
  const others=[...ob.values()].map(o=>Object.assign(o,{grp:grpOf([o.store],o.item)})).sort((a,b)=>a.item.localeCompare(b.item));
  const _raw={};by.expenses.concat(by.goals,by.income).forEach(x=>{if(x&&x.id)_raw[x.id]=Object.fromEntries(Object.entries(x).filter(([k])=>k!="id"&&k!="user_id"))});
  const fset=Object.assign({acted:{}},set.forsa||{});
- return {_R:R,fset,today,smsQ:by.expenses.filter(x=>x.src=="sms"&&!x.aiDone),smsRaw:by.smsraw||[],smsChk:by.smscheck||[],planRaw:plan,photos,others,prof,name:String(prof.name||"").split(" ")[0],income,payday,toPay,cycle,next,balance,start,ex,inc,monthEx,spent,todayEx,todaySum,todayDaily,usual,days7,items:vis,planOf,G2,list,shopKeys,shopQty:Object.assign({},(set.shopping||{}).qty||{}),deals,hunt,fixes:set.fixes||{},debts,goals,today,mon,community:R.community,_raw}}
+ return {_R:R,held:hold.list,fset,today,smsQ:by.expenses.filter(x=>x.src=="sms"&&!x.aiDone),smsRaw:by.smsraw||[],smsChk:by.smscheck||[],planRaw:plan,photos,others,prof,name:String(prof.name||"").split(" ")[0],income,payday,toPay,cycle,next,balance,start,ex,inc,monthEx,spent,todayEx,todaySum,todayDaily,usual,days7,items:vis,planOf,G2,list,shopKeys,shopQty:Object.assign({},(set.shopping||{}).qty||{}),deals,hunt,fixes:set.fixes||{},debts,goals,today,mon,community:R.community,_raw}}
 // ---------- page pieces ----------
 const sec=(h,b)=>`<div class="sec"><h4>${h}</h4>${b}</div>`;
 const tiles=a=>`<div class="tiles">${a.map(([l,v,c])=>`<div class="tile"><small>${l}</small><b style="${c?"color:"+c:""}">${v}</b></div>`).join("")}</div>`;
@@ -453,6 +457,7 @@ function build(m){
   // Beshr 2026-11-24 (grocery-app style): categories first; tapping one opens a full window with item tiles, lowest vs highest price
   CATS.length?sec(tx("Categories","الأقسام"),`<div class="ctiles">${CATS.map(c=>`<button class="ctile" data-cat="${c.k}"><span class="ci">${PH(GIC[c.k])}</span><b>${grpName(c.k)}</b><small>${nU(c)==1?tx("1 item","غرض واحد"):tx(`${nU(c)} items`,`${nU(c)} غرض`)}</small></button>`).join("")}</div>`):`<div class="sempty">${PH("receipt")}<b>${tx("Your prices will show up here","أسعارك بتطلع هنا")}</b><small>${tx("Add a bill and we show where each item is cheaper.","أضف فاتورة ونوريك وين كل غرض أرخص.")}</small><button class="sebill" onclick="window._addBill&&window._addBill()">${PH("camera")} ${tx("Add a bill","أضف فاتورة")}</button></div>`,
   `<div id="shopbtn">${m._shopBtn()}</div>`,
+  m.held.length?sec(tx("Prices under check","أسعار تحت المراجعة"),m.held.map(h=>`<div class="r hld"><span><bdi dir="auto">${esc(nmI(norm(h.row.item)))}</bdi>${h.row.size?` <small class="ds">${esc(norm(h.row.size))}</small>`:""} <small class="ds"><bdi>${esc(nmS(norm(h.row.store)))}</bdi> · ${M(p2(+h.row.price||0))}</small></span><button class="hclr" data-hclr="${esc(String(h.row.id))}">${tx("Show again","أظهره")}</button></div>`).join("")+`<p class="ds hldn">${tx("Hidden from Store until you tap Show again.","مخفية من المتجر لين تضغط أظهره.")}</p>`):"",
   // Beshr 2026-11-24: stores folded into one row; tap shows every store he has prices from
   ""];
  // forsa page
@@ -923,6 +928,8 @@ ${q}`;
   // Forsa card: "+1 more tip" opens the other tips in place (no swipe)
   dAdd("click",ev=>{const b=ev.target.closest(".dkmore");if(!b)return;ev.stopPropagation();ev.preventDefault();window.track&&window.track("tip_more","forsa","");const sp=document.createElement("span");sp.className="dkm2";sp.innerHTML="<br>"+b.dataset.more;b.replaceWith(sp)},true);
   dAdd("click",ev=>{const b=ev.target.closest("[data-tdadd]");if(!b)return;ev.stopPropagation();const k=b.dataset.tdadd;if(m.shopKeys.includes(k))return;m.shopKeys=m.shopKeys.concat(k);m.shopQty[k]=1;window.track&&window.track("topdeal_add","store","");const msg=window._addMsg(k);window._shopRefresh();window._saveShop(msg)},true);
+  // price hold: "Show again" takes the entry off settings/review.held
+  dAdd("click",ev=>{const b=ev.target.closest("[data-hclr]");if(!b)return;ev.stopPropagation();b.disabled=true;const id=b.dataset.hclr,rv=m._R.set.review||{},held=(Array.isArray(rv.held)?rv.held:[]).filter(x=>String(typeof x=="string"?x:x&&x.id)!=id),d=Object.assign({},rv,{held});delete d.id;put("settings","review",d).then(()=>reload(),()=>{b.disabled=false;toast(tx("Couldn't save","ما انحفظ"))})},true);
   // clear the whole list: instant, with Undo for 6 s (his delete rule)
   dAdd("click",ev=>{const c=ev.target.closest("[data-slclear],[data-slundo]");if(!c)return;ev.stopPropagation();
    if(c.dataset.slclear){window._slBak={keys:m.shopKeys.slice(),qty:Object.assign({},m.shopQty)};m.shopKeys=[];window._shopRefresh();window._saveShop();
