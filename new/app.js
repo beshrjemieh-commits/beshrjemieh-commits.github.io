@@ -99,8 +99,8 @@ const smsAd=t=>!!smsAdK(t),smsCard=t=>smsAdK(t)=="pay";
 const SMS_DUE=/(\bdue\b|overdue|reminder|\bremind|kindly pay|please pay|pay (?:before|by)|payment is due|installment|instalment|outstanding|will be (?:deducted|debited|charged)|upcoming|مستحق|استحقاق|تذكير|نذكر|يرجى (?:السداد|سداد|الدفع)|نرجو (?:السداد|سداد)|الرجاء (?:السداد|سداد)|سداد (?:القسط|المبلغ المستحق)|قسط|موعد السداد|قبل تاريخ|متأخر|سيتم (?:خصم|الخصم|سحب))/i;
 const SMS_DONE=/((?<!سي)تم خصم|تم سداد|تم الدفع|تمت عملية|تم استخدام بطاقة|\bdebited\b(?! on)|has been paid|was paid|paid successfully|successfully paid|deducted from|شراء|purchase|\bpos\b)/i;
 const smsDue=t=>{t=noLink(AR_D(t));return SMS_DUE.test(t)&&!SMS_DONE.test(t)};
-// 2026-11-29 (Beshr, mirrors server log_sms v3.10): a "new bill issued" notice (STC 575) is not spending unless it says it was paid/bought. Links are stripped first (an STC link held "payment").
-const SMS_BILL=/(صدور فاتور|فاتورة جديدة|فاتوره جديده|إصدار فاتور|اصدار فاتور|new bill|bill (has been |was )?issued|your bill (is|of))/i,SMS_BILLPAID=/(شراء|purchase|\bpos\b|مدى|mada|تم خصم|خصم من|\bpaid\b|\bdebited\b|تم سداد|تم الدفع)/i;
+// 2026-11-29 (Beshr, mirrors server log_sms v3.11): a "new bill issued" notice (STC 575) is not spending unless it says it was paid/bought. Links are stripped first (an STC link held "payment").
+const SMS_BILL=/(صدور فاتور|صدرت فاتور|فاتورة جديدة|فاتوره جديده|فاتورتك الجديدة|فاتورتك الجديده|إصدار فاتور|اصدار فاتور|new bill|bill (has been |was )?issued|your ([a-z]+ )?bill (is|of)|bill (of [^.\n]{0,25})?is (ready|due))/i,SMS_BILLPAID=/(شراء|purchase|\bpos\b|تم خصم|خصم من|\bpaid\b|\bdebited\b|تم سداد|تم الدفع)/i;
 const smsBill=t=>{t=noLink(AR_D(t));return SMS_BILL.test(t)&&!SMS_BILLPAID.test(t)};
 const smsCat=t=>{for(const [k,re] of SMS_CAT)if(re.test(t))return k;return "flex"};
 const smsIn=t=>/(حوالة واردة|إيداع|ايداع|استرداد|credit(ed)?\b|deposit|refund|incoming|received|راتب|salary)/i.test(t)&&!/(شراء|purchase|\bpos\b|سحب|withdraw|مدفوعات|payment)/i.test(t);
