@@ -93,6 +93,11 @@ const smsAdK=t=>{t=AR_D(t);const ai=t.search(SMS_AD);if(ai<0)return "";
   if(!/(\bwin\b|\bwinners?\b|\bprizes?\b|jackpot|giveaway|\bdraw\b|million|اربح|إربح|مليون|السحب|cash ?back|كاش ?باك|استرداد نقدي)/i.test(t)&&pi>=0&&pi<20&&(CARD_RE.test(t)||/(\bat\b|لدى|لـ|merchant|من محل|من متجر)\s*[:：]?\s*\S/i.test(t))&&am>=0&&am<ai)return ""}
  return (CARD_RE.test(t)||(pi>=0&&pi<20))&&/(SAR|SR|ريال|مبلغ|amount)\s*[:：]?\s*[0-9]|[0-9]\s*(SAR|SR|ريال)/i.test(t)?"pay":"skip"};
 const smsAd=t=>!!smsAdK(t),smsCard=t=>smsAdK(t)=="pay";
+// 2026-11-29 (Beshr): a "car payment is due" reminder was logged as spending. Due/reminder messages (EN + AR: due, reminder, please pay,
+// installment due, will be deducted, مستحق, تذكير, يرجى السداد, سيتم خصم...) are never logged unless the text says the money already left (تم خصم/debited/paid).
+const SMS_DUE=/(\bdue\b|overdue|reminder|\bremind|kindly pay|please pay|pay (?:before|by)|payment is due|installment|instalment|outstanding|will be (?:deducted|debited|charged)|upcoming|مستحق|استحقاق|تذكير|نذكر|يرجى (?:السداد|سداد|الدفع)|نرجو (?:السداد|سداد)|الرجاء (?:السداد|سداد)|سداد (?:القسط|المبلغ المستحق)|قسط|موعد السداد|قبل تاريخ|متأخر|سيتم (?:خصم|الخصم|سحب))/i;
+const SMS_DONE=/((?<!سي)تم خصم|تم سداد|تم الدفع|تمت عملية|تم استخدام بطاقة|\bdebited\b(?! on)|has been paid|was paid|paid successfully|successfully paid|deducted from|شراء|purchase|\bpos\b)/i;
+const smsDue=t=>{t=AR_D(t);return SMS_DUE.test(t)&&!SMS_DONE.test(t)};
 const smsCat=t=>{for(const [k,re] of SMS_CAT)if(re.test(t))return k;return "flex"};
 const smsIn=t=>/(حوالة واردة|إيداع|ايداع|استرداد|credit(ed)?\b|deposit|refund|incoming|received|راتب|salary)/i.test(t)&&!/(شراء|purchase|\bpos\b|سحب|withdraw|مدفوعات|payment)/i.test(t);
 // 2026-11-25 (Beshr): a credit card message gave the "Available Credit Limit" as the cost. Balance/limit figures are dropped first, and the labelled amount wins.
@@ -100,7 +105,7 @@ const smsAmt=t=>{t=String(t);const L=t.match(/(?:مبلغ|المبلغ|بمبل�
 const smsWho=t=>{const m=t.match(/(?:لدى|من عند|من(?=\s*[:：])|في متجر|التاجر|لـ|merchant|\bat\b|\bfrom\b)\s*[:：]?\s*([^\n;:]{2,40})/i);return m?m[1].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"").trim():""};
 function readSms(raw){const t=AR_D(raw).replace(/\r/g,"").trim();if(!t)return [];let b=t.split(/\n\s*\n+/).map(x=>x.trim()).filter(Boolean);
  if(b.length==1){const p=t.split(/\n(?=(?:شراء|purchase|pos purchase|سحب|مدفوعات|payment|online purchase|عملية شراء|حوالة))/i);if(p.length>1)b=p.map(x=>x.trim()).filter(Boolean)}
- return b.map(x=>{const a=smsAmt(x);if(!a||smsIn(x)||smsAd(x))return null;const w=smsWho(x);return {amount:Math.round(a*100)/100,note:(w||x.split("\n")[0].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"")).slice(0,60),cat:smsCat(w+" "+x)}}).filter(Boolean)}
+ return b.map(x=>{const a=smsAmt(x);if(!a||smsIn(x)||smsAd(x)||smsDue(x))return null;const w=smsWho(x);return {amount:Math.round(a*100)/100,note:(w||x.split("\n")[0].replace(/[.,]?\s+(في|on|بتاريخ|card|بطاقة|mada|مدى|الرصيد|المتاح|رصيدك|رصيد|balance|available|avail|avl|bal)(?![\p{L}]).*$/iu,"")).slice(0,60),cat:smsCat(w+" "+x)}}).filter(Boolean)}
 // ?sms=<text> from the iPhone Shortcut: kept until the app has its data, then logged automatically (with Undo)
 let SMS_LINK=null;try{const u=new URL(location.href),v=u.searchParams.get("sms");if(v!==null){u.searchParams.delete("sms");history.replaceState(null,"",u.pathname+u.search+u.hash);SMS_LINK=v}}catch(e){}
 async function load(){
