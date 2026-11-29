@@ -18,6 +18,20 @@ const pad=n=>String(n).padStart(2,"0"),ymd=d=>`${d.getFullYear()}-${pad(d.getMon
 // his size vs the photo pack size, same unit family only (else 1): "1.5 L" vs "500 ml" = 3
 const qAmt=t=>{t=AR_D(String(t||"")).toLowerCase().replace(/٫/g,".").replace(/(كيلو(?:جرام|غرام)?|كجم|كغ)/g,"kg").replace(/(غرام|جرام|جم|غم|غ)(?![\u0600-\u06FF])/g,"g").replace(/(ملل|مللي|مل)(?![\u0600-\u06FF])/g,"ml").replace(/(لتر|ل)(?![\u0600-\u06FF])/g,"l").replace(/(حبات|حبة|حبه|قطع|قطعة)/g,"pcs");const m=t.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|pcs|packs?)(?![a-z])/);if(!m)return null;const k=t.match(/(\d+)\s*[×x*]\s*\d/),n=+m[1]*(m[2]=="kg"||m[2]=="l"?1000:1)*(k&&k.index<m.index?+k[1]:1);return {n,f:/^(kg|g)$/.test(m[2])?"w":/^(ml|l)$/.test(m[2])?"v":"c"}},qRatio=(a,b)=>{const x=qAmt(a),y=qAmt(b);return x&&y&&x.f==y.f&&y.n>0?x.n/y.n:1};
 const szOf=x=>x.usz||x.size||(x.sg?"≈"+(AR?x.sg.replace(/(\d\s*)(kg|g|ml|l|pcs|packs?)(?![a-z])/gi,(_,d,u)=>d+({kg:"كغ",g:"غ",ml:"مل",l:"لتر",pcs:"حبات",pack:"عبوة",packs:"عبوات"})[u.toLowerCase()]):x.sg):"");
+// v212 shared product names: same match key as the server (private.canon in product-names-v1.sql; mirror of wallet/product-names/canon.js)
+const CN_END = `(?![a-z${'\\u0600-\\u06FF'}])`;
+function canon(item, size) {
+  let s = ((item || '') + ' ' + (size || '')).toLowerCase().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.');
+  s = s.replace(new RegExp(`([0-9]+(\\.[0-9]+)?)\\s*(kgs?|kilos?|kilograms?|كجم|كغ|كيلو(جرام|غرام)?)${CN_END}`, 'g'), '$1kg')
+       .replace(new RegExp(`([0-9]+(\\.[0-9]+)?)\\s*(grams?|gms?|gm|gr|g|جم|جرام|غرام|غم|غ)${CN_END}`, 'g'), '$1g')
+       .replace(new RegExp(`([0-9]+(\\.[0-9]+)?)\\s*(ml|mls|millilit(er|re)s?|مل|ملل|مللي)${CN_END}`, 'g'), '$1ml')
+       .replace(new RegExp(`([0-9]+(\\.[0-9]+)?)\\s*(l|ltrs?|lit(er|re)s?|لتر|ل)${CN_END}`, 'g'), '$1l')
+       .replace(new RegExp(`([0-9]+)\\s*(pcs?|pieces?|pack|packs|count|حبة|حبه|حبات|قطع|قطعة)${CN_END}`, 'g'), '$1pcs');
+  s = s.replace(/(^|\s)1000g(?=\s|$)/g, '$11kg').replace(/(^|\s)1000ml(?=\s|$)/g, '$11l').replace(/[^a-z0-9.؀-ۿ]+/g, ' ');
+  const stop = new Set(['the', 'and', 'with', 'of', 'x', 'و', 'مع']);
+  return [...new Set(s.trim().split(/\s+/).filter((w) => w && !stop.has(w)))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(' ');
+}
+const canonK=k=>{k=String(k||"");const i=k.lastIndexOf("|");return i<0?canon(k,""):canon(k.slice(0,i),k.slice(i+1))};
 const norm=s=>String(s||"").trim().replace(/\s+/g," "),keyOf=p=>(norm(p.item)+"|"+norm(p.size)).toLowerCase();
 const DCOL=["#0F2A4A","#2F5583","#5B82B0","#8FB0D3","#BFD2E6","#F59E0B","#CBD5E1"];
 const K={
@@ -186,12 +200,13 @@ function model(R){
  const planOf=k=>+((plan[k]||{}).plan)||0,vis=items.filter(i=>!hidden.has(i.k));
  // prices
  const hold=heldOf(set.review,by.prices);
- const prices=by.prices.filter(p=>!hold.ids.has(String(p.id))).map(p=>({item:norm(p.item),size:norm(p.size),store:norm(p.store).replace(/\s*\((shared|online)\)/i,m=>m),price:+p.price||0,date:String(p.date||""),createdAt:+p.createdAt||0})).filter(p=>p.item&&p.price>0);
+ const prices=by.prices.filter(p=>!hold.ids.has(String(p.id))).map(p=>({lk:String(p.lk||""),item:norm(p.item),size:norm(p.size),store:norm(p.store).replace(/\s*\((shared|online)\)/i,m=>m),price:+p.price||0,date:String(p.date||""),createdAt:+p.createdAt||0})).filter(p=>p.item&&p.price>0);
  const groups=new Map();prices.forEach(p=>{const k=keyOf(p);if(!groups.has(k))groups.set(k,{k,item:p.item,size:p.size,recs:[]});groups.get(k).recs.push(p)});
  const photos={};(R.cphotos||[]).forEach(x=>{if(x&&x.key&&/^https:\/\//.test(x.url||""))photos[String(x.key)]=String(x.url)});by.products.forEach(x=>{if(x.key&&x.url)photos[String(x.key)]=String(x.url)});
  // 2026-11-29 (Beshr via Data): a bill line with no size gets a size guessed from its price (sizeGuess) + the photo pack's shelf price (ref, only to sanity-check his price, never shown)
+ const phC={};Object.entries(photos).forEach(([k,u])=>{const c=canonK(k);if(c&&!phC[c])phC[c]=u});const phOf=k=>photos[k]||phC[canonK(k)]||"";
  const pinf={};by.products.forEach(x=>{if(x.key)pinf[String(x.key).toLowerCase()]={sg:norm(x.sizeGuess).slice(0,30),ref:+x.ref||0}});
- const G2=[...groups.values()].map(g=>{g.recs.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.createdAt-a.createdAt);const st=new Map();g.recs.forEach(r=>{if(!st.has(r.store))st.set(r.store,r)});g.stores=[...st.values()].sort((a,b)=>a.price-b.price);g.best=g.stores[0];g.last=g.recs[0];g.photo=photos[g.k]||"";g.grp=grpOf(g.recs.map(x=>x.store),g.item);const pi=pinf[g.k]||{};g.usz=norm((set.sizes||{})[g.k]).slice(0,30);g.sg=g.size||g.usz?"":pi.sg||"";const rf=pi.ref*(g.usz&&pi.sg?qRatio(g.usz,pi.sg):1);g.chk=rf>0&&(g.best.price<rf*.4||g.best.price>rf*2.5);
+ const G2=[...groups.values()].map(g=>{g.recs.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.createdAt-a.createdAt);const st=new Map();g.recs.forEach(r=>{if(!st.has(r.store))st.set(r.store,r)});g.stores=[...st.values()].sort((a,b)=>a.price-b.price);g.best=g.stores[0];g.last=g.recs[0];g.photo=phOf(g.k)||(g.recs.find(r=>r.lk&&phC[r.lk])||{lk:"-"}).lk.replace(/.*/,l=>phC[l]||"");g.grp=grpOf(g.recs.map(x=>x.store),g.item);const pi=pinf[g.k]||{};g.usz=norm((set.sizes||{})[g.k]).slice(0,30);g.sg=g.size||g.usz?"":pi.sg||"";const rf=pi.ref*(g.usz&&pi.sg?qRatio(g.usz,pi.sg):1);g.chk=rf>0&&(g.best.price<rf*.4||g.best.price>rf*2.5);
   const hist=g.recs.filter(r=>r.store==g.last.store).slice(0,8).reverse();g.hist=hist.map(r=>r.price);g.drop=hist.length>1&&hist.at(-1).price<hist.at(-2).price?{from:hist.at(-2).price,to:hist.at(-1).price}:null;return g}).sort((a,b)=>(b.last.date||"").localeCompare(a.last.date||""));
  const shopKeys=((set.shopping||{}).keys||[]).map(String),list=shopKeys.map(k=>G2.find(g=>g.k==k)).filter(Boolean);
  // deals
@@ -203,7 +218,7 @@ function model(R){
  const others=[...ob.values()].map(o=>Object.assign(o,{grp:grpOf([o.store],o.item)})).sort((a,b)=>a.item.localeCompare(b.item));
  const _raw={};by.expenses.concat(by.goals,by.income).forEach(x=>{if(x&&x.id)_raw[x.id]=Object.fromEntries(Object.entries(x).filter(([k])=>k!="id"&&k!="user_id"))});
  const fset=Object.assign({acted:{}},set.forsa||{});
- return {_R:R,held:hold.list,fset,today,smsQ:by.expenses.filter(x=>x.src=="sms"&&!x.aiDone),smsRaw:by.smsraw||[],smsChk:by.smscheck||[],planRaw:plan,photos,others,prof,name:String(prof.name||"").split(" ")[0],income,payday,toPay,cycle,next,balance,start,ex,inc,monthEx,spent,todayEx,todaySum,todayDaily,usual,days7,items:vis,planOf,G2,list,shopKeys,shopQty:Object.assign({},(set.shopping||{}).qty||{}),deals,hunt,fixes:set.fixes||{},debts,goals,today,mon,community:R.community,_raw}}
+ return {_R:R,phOf,held:hold.list,fset,today,smsQ:by.expenses.filter(x=>x.src=="sms"&&!x.aiDone),smsRaw:by.smsraw||[],smsChk:by.smscheck||[],planRaw:plan,photos,others,prof,name:String(prof.name||"").split(" ")[0],income,payday,toPay,cycle,next,balance,start,ex,inc,monthEx,spent,todayEx,todaySum,todayDaily,usual,days7,items:vis,planOf,G2,list,shopKeys,shopQty:Object.assign({},(set.shopping||{}).qty||{}),deals,hunt,fixes:set.fixes||{},debts,goals,today,mon,community:R.community,_raw}}
 // ---------- page pieces ----------
 const sec=(h,b)=>`<div class="sec"><h4>${h}</h4>${b}</div>`;
 const tiles=a=>`<div class="tiles">${a.map(([l,v,c])=>`<div class="tile"><small>${l}</small><b style="${c?"color:"+c:""}">${v}</b></div>`).join("")}</div>`;
@@ -241,9 +256,12 @@ Use "flex" only if nothing fits.
 Messages:
 ${list.map((t,i)=>`[${i}] ${String(t).slice(0,500)}`).join("\n\n")}`,"quick");
  return Array.isArray(o.items)?o.items:[]}
+// v212 (Beshr 2026-11-29): one shared name per product for everyone. Server returns name/name_size (null = keep what was typed)
+async function nameItems(list){const out=new Map();for(let i=0;i<list.length;i+=100){const {data,error}=await sb.rpc("name_items",{p_items:list.slice(i,i+100).map(x=>({item:x.item,size:x.size||""}))});if(error)throw error;(data||[]).forEach(r=>{if(r&&r.item!=null)out.set((norm(r.item)+"|"+norm(r.size)).toLowerCase(),r)})}return out}
+const named=(x,mp)=>{const r=mp.get((norm(x.item)+"|"+norm(x.size)).toLowerCase());return r&&r.name?{item:norm(r.name).slice(0,80),size:r.name_size==null?norm(x.size):norm(r.name_size).slice(0,40),lk:String(r.lk||"").slice(0,200)}:null};
 async function readBill(f){const {data:{session}}=await sb.auth.getSession();if(!session)throw {code:"session_expired"};
  const prompt=`This is a supermarket or shop receipt from Saudi Arabia (text may be Arabic, English or both). Read it and return ONLY JSON in this shape:
-{"store": "shop name in English if possible", "date": "YYYY-MM-DD or empty", "total": number or null, "items": [{"item": "product name, English if possible, keep the brand", "size": "pack size like 2 L, 500 g, 12 pcs, or empty", "price": number}]}
+{"store": "shop name in English if possible", "date": "YYYY-MM-DD or empty", "total": number or null, "items": [{"item": "Brand + product in English, e.g. Almarai Fresh Yoghurt (translate Arabic names; no size here)", "size": "pack size like 2 L, 500 g, 12 pcs, or empty", "price": number}]}
 Rules: price is the price of ONE unit in SAR (if the line shows quantity 3 and 15.00, price is 5.00). Leave out discounts, VAT lines, bags, totals and payment lines. If you cannot read a value, skip that item.`;
  const res=await fetch(SB_URL+"/functions/v1/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify({messages:[{role:"user",content:[await fileBlock(f),{type:"text",text:prompt}]}],tier:"default",json:true})});
  const j=await res.json().catch(()=>({}));if(!res.ok||j.error)throw {code:(j.error&&j.error.code)||"upstream_error"};
@@ -387,7 +405,7 @@ function catsOf(m){if(m._cats)return m._cats;const cb=new Map();(m.community||[]
  // v188 (QA): compare prices only for the same item AND size, never 600g against no size
  const rg=(item,size,own)=>{const seen=new Set(),a=own.concat(cb.get((item+"|"+(size||"")).toLowerCase())||[]).filter(x=>x.price>0).sort((x,y)=>x.price-y.price).filter(x=>{const k=x.store.toLowerCase()+"|"+x.price;if(seen.has(k))return false;seen.add(k);return true});return {lo:a[0],hi:a.at(-1),all:a}};
  const mine=m.G2.map(g=>Object.assign({t:"m",k:g.k,item:g.item,size:g.size,usz:g.usz,sg:g.sg,chk:g.chk,photo:g.photo,grp:g.grp,g},rg(g.item,g.size,g.stores.map(r=>({store:r.store.replace(/\s*\((shared|online)\)/i,""),price:r.price,date:r.date}))))),
-  AO=window._addedO||new Set(),oth=m.others.map(o=>Object.assign({t:"o",k:o.k,item:o.item,size:o.size,photo:(m.photos||{})[o.k]||"",grp:o.grp,o},rg(o.item,o.size,[{store:o.store,price:o.price}])))
+  AO=window._addedO||new Set(),oth=m.others.map(o=>Object.assign({t:"o",k:o.k,item:o.item,size:o.size,photo:m.phOf(o.k),grp:o.grp,o},rg(o.item,o.size,[{store:o.store,price:o.price}])))
    // v190 (QA double tap): an item just added from Other shoppers stays in its place there, as a − 1 + stepper
    .concat(mine.filter(x=>AO.has(x.k))).sort((a,b)=>a.item.localeCompare(b.item));
  return m._cats=PG.map(([k])=>({k,mine:mine.filter(x=>x.grp==k),oth:oth.filter(x=>x.grp==k)})).filter(c=>nU(c))}
@@ -826,13 +844,13 @@ function start(m,soft){
   ()=>show(ACC.e,`<h3><span style="color:${ACC.e};line-height:0">${PH("receipt")}</span>${tx("Add bill","أضف فاتورة")}</h3><div class="pick"><label><span>${PH("camera")}</span>${tx("Take photo","صوّر")}<input type="file" accept="image/*" capture="environment" hidden></label><label><span>${PH("file-arrow-up")}</span>${tx("Upload file","ارفع ملف")}<input type="file" accept="image/*,application/pdf" hidden></label></div><div class="bres"></div>`,()=>{
    const out=sh.querySelector(".bres");sh.querySelectorAll(".pick input").forEach(inp=>inp.onchange=async()=>{const f=inp.files&&inp.files[0];inp.value="";if(!f)return;
     sh.querySelector(".pick").style.display="none";out.innerHTML=`<span class="think" style="justify-content:center;margin:18px 0"><i></i>${tx("Reading your bill","أقرأ فاتورتك")}</span>`;
-    try{const r=await readBill(f),items=r.items,rd={store:r.store,total:r.total,items:items.map(x=>[x.item,x.size,x.price])};window.track&&window.track("bill_read","bills","");r.store=(m.fixes.stores||{})[r.store.toLowerCase()]||r.store;
+    try{const r=await readBill(f),items=r.items,rd={store:r.store,total:r.total,items:items.map(x=>[x.item,x.size,x.price])};window.track&&window.track("bill_read","bills","");try{const mp=await nameItems(items);items.forEach(x=>{const n=named(x,mp);if(n)Object.assign(x,n)})}catch(e){}r.store=(m.fixes.stores||{})[r.store.toLowerCase()]||r.store;
      if(!items.length){out.innerHTML=`<div class="empty">${tx("Couldn't find items on this bill. Try a clearer photo.","ما لقيت أغراض في الفاتورة. جرّب صورة أوضح.")}</div>`;sh.querySelector(".pick").style.display="";return}
      out.innerHTML=`<input class="txt bst" value="${esc(r.store)}" placeholder="${tx("Store","المتجر")}"><div class="bmeta">${esc(r.date)}${r.total?` · ${tx("Total","المجموع")} ${M(r.total)}`:""}</div><div class="blist">${items.map((x,i)=>`<label class="bit"><input type="checkbox" checked data-i="${i}"><span>${esc(nmI(x.item))}${x.size?` <small class="ds">${esc(x.size)}</small>`:""}</span><b>${M(x.price.toFixed(x.price%1?2:0))}</b></label>`).join("")}</div><button class="go" id="bsv">${tx(`Save ${items.length} prices`,`احفظ ${items.length} سعر`)}</button>`;
      const b=document.getElementById("bsv"),cnt=()=>{const n=out.querySelectorAll(".bit input:checked").length;b.textContent=tx(`Save ${n} prices`,`احفظ ${n} سعر`);b.disabled=!n};out.querySelectorAll(".bit input").forEach(c=>c.onchange=cnt);
      b.onclick=async()=>{b.disabled=true;const store=norm(out.querySelector(".bst").value).slice(0,60),billId=newId(),have=new Set(m.G2.flatMap(g=>g.recs.map(p=>(g.k+"|"+p.price.toFixed(2)+"|"+p.store).toLowerCase())));let ok=0;
       try{await put("bills",billId,{store,date:r.date,total:r.total||0,name:String(f.name||"Bill").slice(0,100),createdAt:Date.now()});
-       for(const c of out.querySelectorAll(".bit input:checked")){const x=items[+c.dataset.i],k=keyOf(x);if(have.has((k+"|"+x.price.toFixed(2)+"|"+store).toLowerCase()))continue;await put("prices",newId(),{item:x.item,price:x.price,store,size:x.size,date:r.date,billId,createdAt:Date.now()});ok++}
+       for(const c of out.querySelectorAll(".bit input:checked")){const x=items[+c.dataset.i],k=keyOf(x);if(have.has((k+"|"+x.price.toFixed(2)+"|"+store).toLowerCase()))continue;await put("prices",newId(),Object.assign({item:x.item,price:x.price,store,size:x.size,date:r.date,billId,createdAt:Date.now()},x.lk?{lk:x.lk}:{}));ok++}
        await put("bills",billId,{store,date:r.date,total:r.total||0,name:String(f.name||"Bill").slice(0,100),added:ok,createdAt:Date.now(),read:rd,skipped:[...out.querySelectorAll(".bit input:not(:checked)")].map(c=>+c.dataset.i)});
        close();toast(tx(`Saved ${ok} prices from ${store||"the bill"}`,`انحفظ ${ok} سعر من ${store||"الفاتورة"}`));reload()}catch(e){b.disabled=false;toast(tx("Couldn't save","ما انحفظ"))}}}
     catch(e){out.innerHTML=`<div class="empty">${e&&e.code=="rate_limited"?tx("Too many requests. Wait a minute and try again.","طلبات كثيرة. انتظر دقيقة وجرّب."):tx("Couldn't read this bill. Try again.","ما قدرت أقرأ الفاتورة. جرّب مرة ثانية.")}</div>`;sh.querySelector(".pick").style.display=""}})}),
@@ -936,7 +954,17 @@ ${q}`;
   // product page like a grocery app (Beshr's video 2026-11-24): big photo, price, where it's cheapest, similar products, sticky − qty + bar
   const pbar=x=>x.t!="m"?`<button class="go tbtn" data-oadd="${esc(x.k)}">${tx("+ Add to my shopping list","+ أضفه لقائمة التسوق")} · ${M(p2(x.lo.price))}</button>`:m.shopKeys.includes(x.k)?(()=>{const q=Math.max(1,+m.shopQty[x.k]||1);return `<div class="pqbar"><span class="pqs"><button data-pq="-" aria-label="${tx("Less","أقل")}">${q>1?"−":PH("trash")}</button><b>${q}</b><button data-pq="+" aria-label="${tx("More","أكثر")}">+</button></span><b class="pqp">${M(p2(x.lo.price*q))}</b></div>`})():`<button class="go" data-padd="1">${tx("Add to shopping list","أضفه لقائمة التسوق")} · ${M(p2(x.lo.price))}</button>`;
   // 2026-11-29 (Beshr via Data): his own size beats the guessed one; kept in settings.sizes so the item keeps its photo and prices
-  window._setSize=async(k,v)=>{const S=Object.assign({},(m._R.set||{}).sizes||{});v=norm(v).slice(0,30);if(v)S[k]=v;else delete S[k];try{await put("settings","sizes",S);m._R.set.sizes=S;try{saveCache(m._R)}catch(e){}toast(tx("Size saved","انحفظ الحجم"));reload()}catch(e){toast(tx("Couldn't save","ما انحفظ"))}};
+  window._setSize=async(k,v)=>{const S=Object.assign({},(m._R.set||{}).sizes||{});delete S.id;delete S.user_id;v=norm(v).slice(0,30);if(v)S[k]=v;else delete S[k];try{await put("settings","sizes",S);m._R.set.sizes=S;try{saveCache(m._R)}catch(e){}toast(tx("Size saved","انحفظ الحجم"));reload()}catch(e){toast(tx("Couldn't save","ما انحفظ"))}};
+  // v212: his older price rows get the shared name once (max once a day, 300 rows a run); list and size settings follow the new key
+  window._nameAll=async()=>{try{if(localStorage.getItem("nm-day")==m.today)return;localStorage.setItem("nm-day",m.today)}catch(e){}
+   const rows=(m._R.by.prices||[]).filter(x=>x&&x.id&&x.item&&!x.lk).slice(0,300);if(!rows.length)return;let mp;try{mp=await nameItems(rows)}catch(e){return}
+   const mv={};let n=0;for(const x of rows){const nm=named(x,mp);if(!nm)continue;const d=Object.fromEntries(Object.entries(x).filter(([k])=>k!="id"&&k!="user_id"));
+    try{await put("prices",x.id,Object.assign(d,nm));n++;const o=keyOf(x),k=keyOf(nm);if(o!=k)mv[o]=k}catch(e){}}
+   if(Object.keys(mv).length){const st=m._R.set||{},noId=o=>{const c=Object.assign({},o);delete c.id;delete c.user_id;return c},sh=noId(st.shopping),sz=noId(st.sizes),K=k=>mv[k]||k;
+    if((sh.keys||[]).some(k=>mv[k]))try{await put("settings","shopping",Object.assign({},sh,{keys:[...new Set((sh.keys||[]).map(K))],qty:Object.fromEntries(Object.entries(sh.qty||{}).map(([k,v])=>[K(k),v]))}))}catch(e){}
+    if(Object.keys(sz).some(k=>mv[k]))try{await put("settings","sizes",Object.fromEntries(Object.entries(sz).map(([k,v])=>[K(k),v])))}catch(e){}}
+   if(n)reload()};
+  setTimeout(()=>window._nameAll&&window._nameAll(),4000);
   // v186: Search results open the same product page (QA 2026-11-25)
   window._openItemK=k=>{for(const c of CATS){const x=c.mine.find(y=>y.k==k)||c.oth.find(y=>y.k==k);if(x){cur=c;openItem(x);return true}}return false};
   const openItem=x=>{const sub=subOf(x.item),sim=cur.mine.concat(cur.oth).filter(y=>y!==x&&(cur.k!="groc"||subOf(y.item)==sub)).slice(0,10);
@@ -1150,7 +1178,7 @@ ${q}`;
 }
 // ---------- first-time questions: real examples to ask about, and saving the answers ----------
 // flash sale = the biggest real price gap between two shops (his prices + other shoppers'); Forsa = the best used and best new deal (same product when there is one)
-function wobPools(m){const by=new Map();[...m.G2.flatMap(g=>g.stores.map(s=>({item:g.item,size:g.size,store:s.store,price:s.price,photo:g.photo}))),...(m.community||[]).map(c=>({item:norm(c.item),size:norm(c.size),store:norm(c.store),price:+c.price,people:+c.people||1,photo:m.photos[keyOf(c)]||""}))]
+function wobPools(m){const by=new Map();[...m.G2.flatMap(g=>g.stores.map(s=>({item:g.item,size:g.size,store:s.store,price:s.price,photo:g.photo}))),...(m.community||[]).map(c=>({item:norm(c.item),size:norm(c.size),store:norm(c.store),price:+c.price,people:+c.people||1,photo:m.phOf(keyOf(c))}))]
   .forEach(x=>{if(!x.item||!(x.price>0)||/\((online|shared)\)/i.test(x.store))return;const k=keyOf(x);if(!by.has(k))by.set(k,[]);const a=by.get(k);if(!a.some(y=>y.store.toLowerCase()==x.store.toLowerCase()))a.push(x)});
  const flash=[...by.values()].filter(a=>a.length>1).map(a=>{a.sort((x,y)=>x.price-y.price);const lo=a[0],hi=a.at(-1);return {item:lo.item,size:lo.size,store:lo.store,price:lo.price,was:hi.price,hiStore:hi.store,photo:lo.photo||hi.photo,people:lo.people||1,gap:1-lo.price/hi.price}})
   .filter(x=>x.gap>=.08&&x.gap<.8).sort((a,b)=>b.gap-a.gap).slice(0,8);
