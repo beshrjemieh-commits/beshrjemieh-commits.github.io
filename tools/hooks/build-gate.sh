@@ -31,7 +31,7 @@ for k in "Goal" "Output" "Limits" "Done when"; do
   grep -qiE "^[#*[:space:]-]*${k}[*[:space:]]*:" "$brief" || missing="$missing $k;"
 done
 [ -n "$missing" ] && block "BRIEF.md is missing:$missing"
-age_days=$(( ( $(date +%s) - $(stat -c %Y "$brief") ) / 86400 ))
+bt=$(git -C "$root" log -1 --format=%ct -- "$brief" 2>/dev/null); [ -z "$bt" ] && bt=$(date +%s); age_days=$(( ($(date +%s) - bt) / 86400 ))
 [ "$age_days" -lt 7 ] && exit 0
 ver=$(grep -oE 'wallet-v[0-9]+' "$root/sw.js" 2>/dev/null | head -1 | sed 's/wallet-//')
 [ -n "$ver" ] && grep -qiF "$ver" "$brief" && exit 0
