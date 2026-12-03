@@ -3,12 +3,13 @@
 // the VAPID keys are made on the first call and kept in private.push_config; pg_cron sends header x-cron.
 // Reads the database directly with SUPABASE_DB_URL because schema "private" is not exposed by the API.
 // The pure rules (what to send, caps) are exported and tested by tests/push.test.js (node tests/push.test.js).
+// Body {"test":true} (with x-cron) sends one fixed test push to every subscription, ignoring caps and quiet hours.
 // Body {"dry":true} (with x-cron) returns what WOULD be sent and sends nothing.
 
 // ================= pure rules (no network, no Deno) =================
 const H = 3600e3, D = 864e5, RIYADH = 3 * H;
 export const KINDS = ["hunt", "price", "bank", "quiet"]; // priority order
-export const CAP = { perDay: 1, perWeek: 3, pauseDays: 14, quietEvery: 14, huntWindowH: 2, priceWindowH: 24, minPct: 15 };
+export const CAP = { perDay: 1, perWeek: 3, pauseDays: 14, quietEvery: 14, huntWindowH: 3, priceWindowH: 24, minPct: 15 };
 
 export type Log = { kind: string; ref: string; sent: number; clicked: boolean };
 export type Doc = { id: string; [k: string]: unknown };
@@ -29,7 +30,8 @@ export const ymdShift = (ymd: string, days: number) => new Date(Date.parse(ymd +
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / D);
 
 // Why we may NOT send right now (null = ok): quiet hours 22:00-09:00, Friday before 13:30, 1/day, 3/week
-export function blocked(now: number, log: Log[]): string | null {
+export function blocked(now: number, log0: Log[]): string | null {
+  const log = log0.filter((l) => l.kind !== "test"); // test pushes never count toward caps
   const r = riyadh(now), mins = r.h * 60 + r.m;
   if (mins >= 22 * 60 || mins < 9 * 60) return "quiet-hours";
   if (r.dow === 5 && mins < 13 * 60 + 30) return "friday-morning";
@@ -153,6 +155,10 @@ export function words(p: Pick, lang: string): { title: string; body: string } {
     : { title: n === 1 ? "1 bank message to confirm" : `${n} bank messages to confirm`, body: n === 1 ? "We couldn't sort it alone." : "We couldn't sort them alone." };
 }
 
+// Test push: one fixed message, by language
+export const TEST_WORDS = { en: { title: "Notifications work", body: "This is a test from Wallet." }, ar: { title: "الإشعارات شغّالة", body: "هذا اختبار من المحفظة." } };
+export const testWords = (lang: string) => (lang === "ar" ? TEST_WORDS.ar : TEST_WORDS.en);
+
 // ================= web push (RFC 8030 + 8291 aes128gcm + RFC 8292 VAPID), WebCrypto only =================
 const enc = new TextEncoder();
 // constant-time compare of two secrets (SHA-256 digests, XOR-accumulated)
@@ -205,7 +211,7 @@ async function sendPush(sub: { endpoint: string; p256dh: string; auth: string },
 
 // ================= the job (Deno only) =================
 // deno-lint-ignore no-explicit-any
-export async function run(sql: any, dry: boolean, now: number) {
+export async function run(sql: any, dry: boolean, now: number, test = false) {
   const [cfg] = await sql`select vapid_public, vapid_private from private.push_config where id = 1`;
   const subject = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get("VAPID_SUBJECT") || "https://beshrjemieh-commits.github.io";
   const subs = await sql`select endpoint, user_id, p256dh, auth, lang, kinds from public.push_subs order by created_at`;
@@ -218,9 +224,26 @@ export async function run(sql: any, dry: boolean, now: number) {
   const sum = { users: byUser.size, sent: 0, skipped: 0, failed: 0, would: [] as unknown[], reasons: {} as Record<string, number> };
   const why = (w: string) => { sum.skipped++; sum.reasons[w] = (sum.reasons[w] || 0) + 1; };
   const shared = own ? await sql`select id, data from public.app_docs where user_id = ${own.user_id} and coll = 'deals' and id not like 'cmp-%' and coalesce(data->>'status','') <> 'hidden' and ${FOUND} >= ${since}::numeric` : [];
+  if (test) { // ignores caps and quiet hours; logged as kind "test" (not counted by blocked())
+    for (const [uid, list] of byUser) {
+      try {
+        if (dry) { sum.would.push({ user: String(uid).slice(0, 8), kind: "test", en: testWords("en"), ar: testWords("ar") }); sum.sent++; continue; }
+        const [row] = await sql`insert into public.push_log (user_id, kind, ref) values (${uid}, 'test', ${"test-" + now}) returning id`;
+        let ok = 0;
+        for (const s of list) {
+          const t = testWords(s.lang === "ar" ? "ar" : "en");
+          const st = await sendPush(s, { title: t.title, body: t.body, kind: "test", url: "?", id: String(row.id) }, cfg, subject).catch(() => 0);
+          if (st === 404 || st === 410) await sql`delete from public.push_subs where endpoint = ${s.endpoint}`;
+          else if (st >= 200 && st < 300) ok++;
+        }
+        if (ok) sum.sent++; else { await sql`delete from public.push_log where id = ${row.id}`; sum.failed++; why("send-failed"); }
+      } catch (e) { sum.failed++; why("error:" + String((e as Error).message).slice(0, 60)); }
+    }
+    return sum;
+  }
   for (const [uid, list] of byUser) {
     try {
-      const logRows = await sql`select kind, ref, sent_at, clicked_at from public.push_log where user_id = ${uid} and sent_at > now() - interval '60 days'`;
+      const logRows = await sql`select kind, ref, sent_at, clicked_at from public.push_log where user_id = ${uid} and kind <> 'test' and sent_at > now() - interval '60 days'`;
       const log: Log[] = logRows.map((r: { kind: string; ref: string; sent_at: Date; clicked_at: Date | null }) => ({ kind: r.kind, ref: String(r.ref || ""), sent: +new Date(r.sent_at), clicked: !!r.clicked_at }));
       // cheap early exit before reading any of his data
       const b = blocked(now, log); if (b) { why(b); continue; }
@@ -277,7 +300,7 @@ if (typeof Deno !== "undefined" && (import.meta as { main?: boolean }).main !== 
       }
       if (!cfg.cron_secret || !(await same(got, cfg.cron_secret))) return json({ error: "unauthorized" }, 401);
       const body = await req.json().catch(() => ({}));
-      return json(await run(sql, !!(body && body.dry), Date.now()));
+      return json(await run(sql, !!(body && body.dry), Date.now(), !!(body && body.test)));
     } catch (e) {
       console.error("push failed:", String((e as Error).message).slice(0, 300));
       return json({ error: "failed" }, 500);
