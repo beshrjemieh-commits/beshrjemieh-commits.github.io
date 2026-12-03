@@ -19,9 +19,9 @@ t("ignored twice pauses 14 days",()=>{const l=(d,c)=>({kind:"price",ref:"r"+d,se
  assert.ok(P.paused("price",[l("2026-11-20",false),l("2026-11-25",false)],NOW));assert.ok(!P.paused("price",[l("2026-11-20",true),l("2026-11-25",false)],NOW));assert.ok(!P.paused("hunt",[l("2026-11-20",false),l("2026-11-25",false)],NOW));
  assert.ok(!P.paused("price",[l("2026-11-01",false),l("2026-11-05",false)],NOW))});
 // --- hunt
-t("hunt matches, 15%+, 2h",()=>{const i=base({terms:["ps5","playstation"],deals:[deal("a")]});const p=P.pickHunt(i);assert.equal(p.ref,"a");assert.equal(p.vars.pct,20);assert.equal(p.vars.mins,10);assert.equal(p.url,"?go=hunt&d=a");
+t("hunt matches, 15%+, 3h",()=>{const i=base({terms:["ps5","playstation"],deals:[deal("a")]});const p=P.pickHunt(i);assert.equal(p.ref,"a");assert.equal(p.vars.pct,20);assert.equal(p.vars.mins,10);assert.equal(p.url,"?go=hunt&d=a");
  assert.equal(P.pickHunt(base({terms:["playstation"],deals:[deal("a",{price:1800})]})),null,"10% is too small");
- assert.equal(P.pickHunt(base({terms:["playstation"],deals:[deal("a",{foundAt:NOW-3*36e5})]})),null,"older than 2h");
+ assert.equal(P.pickHunt(base({terms:["playstation"],deals:[deal("a",{foundAt:NOW-4*36e5})]})),null,"older than 3h");
  assert.equal(P.pickHunt(base({terms:["laptop"],deals:[deal("a")]})),null,"no matching hunt");
  assert.equal(P.pickHunt(base({terms:["playstation"],deals:[deal("a")],acted:{a:"hidden"}})),null,"he skipped it");
  assert.equal(P.pickHunt(base({terms:["playstation"],deals:[deal("a",{ended:true})]})),null);
@@ -63,6 +63,25 @@ t("words: final texts EN + AR, Western digits, short titles",()=>{const p=P.pick
  assert.deepEqual(P.words({kind:"quiet",vars:{days:7}},"en"),{title:"Nothing logged for 7 days",body:"A quiet week, or just busy?"});assert.equal(P.words({kind:"quiet",vars:{days:9}},"ar").title,"ما سجلت شي من 9 أيام");assert.equal(P.words({kind:"quiet",vars:{days:12}},"ar").title,"ما سجلت شي من 12 يوم");assert.equal(P.words({kind:"quiet",vars:{days:9}},"ar").body,"أسبوع هادي ولا كنت مشغول؟");
  assert.deepEqual([1,2,5].map(n=>P.words({kind:"bank",vars:{n}},"ar").title),["رسالة من البنك تحتاج تأكيدك","رسالتين من البنك تحتاج تأكيدك","5 رسائل من البنك تحتاج تأكيدك"]);assert.equal(P.words({kind:"bank",vars:{n:2}},"ar").body,"ما قدرنا نصنفها لحالنا.");
  assert.deepEqual([1,2].map(n=>P.words({kind:"bank",vars:{n}},"en")),[{title:"1 bank message to confirm",body:"We couldn't sort it alone."},{title:"2 bank messages to confirm",body:"We couldn't sort them alone."}])});
+// --- 3h hunt window, never re-sent, test mode
+t("hunt window is 3h",()=>{assert.equal(P.CAP.huntWindowH,3);assert.equal(P.pickHunt(base({terms:["playstation"],deals:[deal("a",{foundAt:NOW-2.5*36e5})]})).ref,"a","2.5h old still counts");
+ const i=base({terms:["playstation"],deals:[deal("a",{foundAt:NOW-2.5*36e5})],log:[{kind:"hunt",ref:"a",sent:NOW-864e5*2,clicked:true}]});assert.equal(P.decide(i).pick,null,"same ref already notified is never re-sent");assert.equal(P.decide(i).why,"nothing-new")});
+t("test words + test log ignored by caps",()=>{assert.deepEqual(P.testWords("en"),{title:"Notifications work",body:"This is a test from Wallet."});assert.deepEqual(P.testWords("ar"),{title:"الإشعارات شغّالة",body:"هذا اختبار من المحفظة."});assert.deepEqual(P.testWords("xx"),P.testWords("en"));
+ const L=[{kind:"test",ref:"test-1",sent:NOW-36e5,clicked:false},{kind:"test",ref:"test-2",sent:NOW-2*36e5,clicked:false},{kind:"test",ref:"test-3",sent:NOW-3*36e5,clicked:false}];assert.equal(P.blocked(NOW,L),null)});
+{const calls=[],sent=[];const fake=(q,...v)=>{const s=q.join("?");calls.push([s,v]);
+  if(s.includes("private.push_config"))return Promise.resolve([{vapid_public:vp.vapid_public,vapid_private:vp.vapid_private}]);
+  if(s.includes("from public.push_subs"))return Promise.resolve([{endpoint:"https://web.push.apple.com/x",user_id:"u1",p256dh:P.b64u(uaPub0),auth:P.b64u(authS0),lang:"ar",kinds:null}]);
+  if(s.includes("insert into public.push_log"))return Promise.resolve([{id:7}]);
+  return Promise.resolve([]);};
+ const vp=await P.makeVapid(),ua0=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]),uaPub0=new Uint8Array(await crypto.subtle.exportKey("raw",ua0.publicKey)),authS0=crypto.getRandomValues(new Uint8Array(16));
+ const of=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent.push([u,o]);return new Response("",{status:201})};
+ const night=at("2026-12-02",23,30); // quiet hours: a normal run would skip
+ const sumN=await P.run(fake,false,night,false);assert.equal(sumN.sent,0);assert.equal(sent.length,0);
+ const sum=await P.run(fake,false,night,true);globalThis.fetch=of;
+ assert.equal(sum.sent,1);assert.equal(sum.failed,0);assert.equal(sent.length,1,"one push per subscription");
+ const ins=calls.find(c=>c[0].includes("insert into public.push_log"));assert.ok(ins[0].includes("'test'"));assert.equal(ins[1][1],"test-"+night);
+ assert.ok(calls.filter(c=>c[0].includes("from public.push_log")).every(c=>c[0].includes("<> 'test'")),"cap query ignores test rows");
+ const dry=await P.run(fake,true,night,true);assert.equal(dry.would[0].kind,"test");}
 t("secret compare",async()=>{});
 // --- web push crypto: encrypt like a phone would, then decrypt it back (RFC 8291)
 const ua=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);const uaPub=new Uint8Array(await crypto.subtle.exportKey("raw",ua.publicKey));const authS=crypto.getRandomValues(new Uint8Array(16));
