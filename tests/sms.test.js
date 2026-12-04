@@ -31,3 +31,14 @@ const paid=[
  ["installment paid EN","SAR 1,850.00 has been debited from account *1234 for your car installment"],
 ];
 for(const [n,t] of paid){assert.strictEqual(rs(t).length,1,n);console.log("ok - real payment logs:",n)}
+
+// 2026-12-04 (log_sms v3.12): statement notices are neither money in nor spending; "credit card" is not a money-in word (made-up texts)
+const stmt=[
+ ["cc e-statement EN","Dear Customer, Your credit card e-statement has been issued. Statement Balance: SAR 20,257.01, Minimum Due: SAR 1,012.85. Card ending 1234"],
+ ["cc statement AR","عميلنا العزيز، تم إصدار كشف حساب بطاقتك الائتمانية. الرصيد المستحق: 20,257.01 ريال"],
+ ["account e-statement AR","تم إرسال كشف الحساب الإلكتروني لشهر نوفمبر إلى بريدك. الرصيد 5,300 ر.س"],
+];
+for(const [n,t] of stmt){assert.deepStrictEqual(rs(t),[],n);assert.strictEqual(smsIn(t),false,n+" is not money in");console.log("ok - statement not logged:",n)}
+assert.strictEqual(smsIn("Refund of SAR 500 credited to your credit card ending 1234"),true,"refund to a credit card is still money in");
+assert.strictEqual(smsIn("Credit card ending 1234 limit updated"),false,"'credit card' alone is not money in");console.log("ok - credit card is not a money-in word");
+assert.strictEqual(rs("Purchase SAR 45.00 at Test Cafe, card ending 4321. Statement date 25/12").length,1,"purchase with a statement word still logs");console.log("ok - purchase with statement word logs");
