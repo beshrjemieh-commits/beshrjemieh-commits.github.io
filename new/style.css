@@ -618,3 +618,7 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .psz{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.psz small{color:#64748B;font-size:12px}.pszb{display:inline-flex;align-items:center;gap:4px;border:0;background:#EFF6FF;color:#2563EB;font:inherit;font-size:13px;font-weight:600;border-radius:999px;padding:4px 10px;min-height:32px}.pszb svg{width:14px;height:14px}.pszb.on{background:#2563EB;color:#fff}.pszi{font:inherit;font-size:16px;border:1px solid #CBD5E1;border-radius:10px;padding:6px 10px;width:130px}
 .gapb.pchk{background:#FEF3C7;color:#92400E}.gapb.pchk b{color:#92400E}.gapb.pchk svg{color:#D97706}.ptsv.pchk{color:#B45309}
 .ppp.pck b{color:#0F172A}
+/* v214: chip tap targets reach 44px without changing the look (QA, Apple HIG minimum) */
+.hd .pchw .pcb,.hd .pchw .pcx{position:relative}
+.hd .pchw .pcb::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
+.hd .pchw .pcx::after{content:"";position:absolute;inset:-8px}
