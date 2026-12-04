@@ -454,7 +454,7 @@ function mixSec(m,tab,dPlan){
    u=st==3?U[3]:U[4]}
   tips=st<2?[tx("Pencil sets your cash and bank","القلم يضبط الكاش والبنك"),tx("Tap + to add a refund or side job","اضغط + لإضافة استرجاع أو دخل إضافي")]
    :(()=>{const lasts=avg?Math.floor((b-due)/avg):0,ov=m.items.map(i=>[i.k,(m.spent[i.k]||0)-m.planOf(i.k)]).filter(([k,v])=>m.planOf(k)>0&&v>=50).sort((a,b)=>b[1]-a[1])[0];return [lasts>=1&&lasts<=90?tx(`Lasts ${lasts} days at your pace`,`يكفيك ${lasts} يوم بنفس المعدل`):"",ov?tx(`Pause ${nm(ov[0]).toLowerCase()} this week to get back on plan`,`خفّف ${nm(ov[0])} هالأسبوع وترجع للخطة`):"",tx("Tap + to add a refund or side job","اضغط + لإضافة استرجاع أو دخل إضافي")]})()}
- // 2026-12-04 Beshr: "keep them change": small, steady charts that take turns, a different one each visit (one pick per visit, like the tip)
+ // 2026-12-04 Beshr: "keep them change" / "changing every time I close the app": next chart on each app close+reopen: small, steady charts that take turns, a different one each visit (one pick per visit, like the tip)
  // pool = options 1-6 from analysis/small-data-charts.md, each only when his data can fill it; no projection or pace lines (removed for good)
  if(st>=1){const lim=tab=="w"&&m.balance!=null?spendDay(m):perDay,tdy=byDay[m.today]||0,P=[];
   if(lim>0)P.push(`<small>${tx("Yours to spend","لك تصرفه")}</small><b>${M(lim)} <span>${tx("a day · payday in ","باليوم · الراتب بعد ")+dys(m.toPay)}</span></b>${bar(tdy/lim)}<small>${tx(`Spent today ${M(tdy)}`,`صرفت اليوم ${M(tdy)}`)}</small>`);
@@ -680,7 +680,7 @@ function start(m,soft){
  const nextCharts=t=>order.forEach(k=>{if(C[k].pool.length<2)return;CUR[k]=(CUR[k]+1)%C[k].pool.length;CHG[k]=t;const tm=document.querySelector(`.card[data-k="${k}"] .tm`);tm.innerHTML=cc(k).line;fitTm(tm);tm.animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:420,easing:"ease-out"})});
  // Beshr 2026-11-25: charts change only when he leaves the app and comes back (not on taps or page close)
  window._nextCharts=()=>{if(OK)return;try{localStorage.setItem("s-visit",(+localStorage.getItem("s-visit")||0)+1)}catch(e){}nextCharts(now());setTimeout(()=>window._fitCards&&window._fitCards(),60)};
- if(!window._visH){window._visH=1;let hid=0;document.addEventListener("visibilitychange",()=>{if(document.hidden)hid=1;else if(hid){hid=0;window._nextCharts&&window._nextCharts()}})}
+ if(!window._visH){window._visH=1;let hid=0;document.addEventListener("visibilitychange",()=>{if(document.hidden){hid=1;window._chartPick={}}else if(hid){hid=0;window._nextCharts&&window._nextCharts();const sh=document.getElementById("sheet");if(window._rebuild&&!(sh&&sh.classList.contains("on")))window._rebuild()}})}
  const cc=k=>C[k].pool[CUR[k]];order.forEach(k=>{document.querySelector(`.card[data-k="${k}"] .tm`).innerHTML=cc(k).line});
  // Beshr 2026-11-25: text fits its box: one line if it fits at 18px+, else two lines (16px+) with the 2nd line's bottom lined up with the chart/price beside it, else it slides sideways (marquee) so it can be read
  const fitBig=b=>{if(!b)return;window._mqOff(b);b.style.transform="";const base=parseFloat(b.dataset.fs||(b.dataset.fs=getComputedStyle(b).fontSize)),vz=b.parentElement.querySelector(".vz2")||b.nextElementSibling,cr=b.parentElement.getBoundingClientRect(),br=b.getBoundingClientRect();let bots=[];
@@ -819,6 +819,7 @@ function start(m,soft){
   const tot=its.reduce((x,y)=>x+y.amount,0);reload();setTimeout(()=>{const ap=document.getElementById("app");ap.insertAdjacentHTML("beforeend",`<button class="smsbar">${PH("receipt")}<span>${tx(`Logged ${RS}${p2(tot)}`,`انسجّل ${RS}${p2(tot)}`)} · ${esc(its[0].note).slice(0,22)}</span><b>${tx("Undo","تراجع")}</b></button>`);const bar=ap.querySelector(".smsbar");const kill=setTimeout(()=>bar.remove(),8000);
    bar.onclick=async()=>{clearTimeout(kill);bar.remove();try{for(const id of ids)await del("expenses",id);seen=seen.filter(x=>x!=key);localStorage.setItem("w-smsseen",JSON.stringify(seen))}catch(e){toast(tx("Couldn't undo","ما قدرت أتراجع"));return}toast(tx("Removed","انحذف"));reload()}},1200)};
  const addCost=async(amount,cat,note,date,extra)=>{window.track&&window.track("add_cost","expenses","");const d=/^\d{4}-\d{2}-\d{2}$/.test(date||"")&&date<=ymd(new Date())?date:ymd(new Date());await put("expenses",newId(),{date:d,amount:Math.round(amount*100)/100,cat,note:String(note||"").slice(0,120),createdAt:Date.now(),...(extra||{})})};
+ window._rebuild=()=>reload();
  const reload=()=>{try{const c=OK&&document.querySelector(`.card[data-k="${OK}"]`);sessionStorage.setItem("w-ui",JSON.stringify({ok:OK,top:c?c.scrollTop:0,cw:window._cwSt?window._cwSt():null,t:Date.now()}))}catch(e){}
   // fetch fresh data and redraw in place, keeping the same card/window open (no page reload, no loading screen)
   load().then(R=>{saveCache(R);const keep=[...document.querySelectorAll("#app>.toast")];start(model(R),1);const a=document.getElementById("app");keep.forEach(t=>a.appendChild(t))}).catch(()=>setTimeout(()=>location.reload(),300))};
