@@ -622,3 +622,5 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .hd .pchw .pcb,.hd .pchw .pcx{position:relative}
 .hd .pchw .pcb::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
 .hd .pchw .pcx::after{content:"";position:absolute;inset:-8px}
+.mband2{position:relative;height:14px;margin:12px 0 8px;border-radius:7px;background:#F1F5F9}.mband2 span{position:absolute;inset-block:0;border-radius:7px;background:#CBD5E1}.mband2 i{position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;background:#0F2A4A;border:3px solid #fff;box-sizing:border-box}
+.mch b.g{color:#16A34A}
