@@ -122,7 +122,7 @@ const SMS_BILL=/(صدور فاتور|صدرت فاتور|فاتورة جديدة
 const smsBill=t=>{t=noLink(AR_D(t));return SMS_BILL.test(t)&&!SMS_BILLPAID.test(t)};
 // 2026-12-04 (mirrors server log_sms v3.12): a card/account statement notice ("e-statement has been issued", كشف حساب) is not money in or spending: a 20,257 SAR statement balance became income
 const SMS_STMT=/(e-?statement|statement (has been |was |is )?(issued|ready|generated|available)|statement balance|statement date|كشف حساب|كشف الحساب|كشف حسابك|كشف البطاق|كشف بطاق|الكشف الإلكتروني|الكشف الالكتروني|صدور الكشف|صدور كشف)/i;
-const smsStmt=t=>{t=noLink(AR_D(t));return SMS_STMT.test(t)&&!SMS_BILLPAID.test(t)};
+const smsStmt=t=>{t=noLink(AR_D(t));return SMS_STMT.test(t)&&!SMS_BILLPAID.test(t)&&!/(راتب|salary|payroll|حوالة واردة|deposit|إيداع|ايداع|\bcredited\b)/i.test(t)};
 const smsCat=t=>{for(const [k,re] of SMS_CAT)if(re.test(t))return k;return "flex"};
 const smsIn=t=>!smsStmt(t)&&/(حوالة واردة|إيداع|ايداع|استرداد|credit(ed)?\b(?!\s*card)|deposit|refund|incoming|received|راتب|salary)/i.test(t)&&!/(شراء|purchase|\bpos\b|سحب|withdraw|مدفوعات|payment)/i.test(t);
 // 2026-11-25 (Beshr): a credit card message gave the "Available Credit Limit" as the cost. Balance/limit figures are dropped first, and the labelled amount wins.

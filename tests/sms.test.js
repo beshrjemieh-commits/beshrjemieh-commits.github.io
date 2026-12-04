@@ -42,3 +42,4 @@ for(const [n,t] of stmt){assert.deepStrictEqual(rs(t),[],n);assert.strictEqual(s
 assert.strictEqual(smsIn("Refund of SAR 500 credited to your credit card ending 1234"),true,"refund to a credit card is still money in");
 assert.strictEqual(smsIn("Credit card ending 1234 limit updated"),false,"'credit card' alone is not money in");console.log("ok - credit card is not a money-in word");
 assert.strictEqual(rs("Purchase SAR 45.00 at Test Cafe, card ending 4321. Statement date 25/12").length,1,"purchase with a statement word still logs");console.log("ok - purchase with statement word logs");
+assert.strictEqual(smsIn("Salary of SAR 22,000.00 credited to your account ending 1234. Your e-statement is ready."),true,"salary with e-statement footer is still money in");console.log("ok - salary with statement footer is money in");
