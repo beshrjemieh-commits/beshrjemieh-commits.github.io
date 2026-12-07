@@ -179,9 +179,9 @@ const PUSH=(()=>{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(
  try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener("message",e=>{const l=e.data&&e.data.push&&parse(e.data.url);if(l)go(l)})}catch(e){}
  return {ios,inst,supported,can,cur,kinds,save,enable,off,sync,lang,chipOk,chipNo,chipAsk}})();
 window._pushAsk=()=>PUSH.chipAsk();window._pushNo=()=>PUSH.chipNo();
-async function load(){
+async function load(peek){
  const C=["expenses","income","debts","goals","prices","products","deals","settings","smsraw","smscheck"];
- const {rows,stale}=await WD.rows(C); // v217: expenses + income come as a 12-month window (or back to the balance starting point); older rows on demand
+ const {rows,stale}=await WD.rows(C,{peek}); // v217: expenses + income come as a 12-month window (or back to the balance starting point); older rows on demand
  const by={};C.forEach(c=>by[c]=[]);rows.forEach(r=>by[r.coll].push(Object.assign({id:r.id},r.data||{})));
  const set=Object.fromEntries(by.settings.map(x=>[x.id,x]));
  let shared=[],community=[],cphotos=[];
@@ -1216,7 +1216,7 @@ ${q}`;
    const go=()=>{box.innerHTML=ringFor(m,mon,dPl?Math.max(0,dPl-dSp):null);box.animate([{opacity:.2},{opacity:1}],{duration:260})};
    const f0=m.ex.reduce((q,x)=>x.date<q?x.date:q,m.mon+"-99").slice(0,7);
    if(WD.partial()&&mon<f0){ // v217: going back past the loaded 12 months: fetch the older rows now and add them to this view
-    WD.older().then(rs=>{rs.forEach(r=>{const x=Object.assign({id:r.id},r.data||{});if(r.coll=="expenses")m.ex.push({id:x.id,date:String(x.date||""),amount:+x.amount||0,cat:String(x.cat||"flex"),note:String(x.note||""),createdAt:+x.createdAt||0});else if(r.coll=="income")m.inc.push({id:x.id,src:String(x.src||""),amount:+x.amount||0,date:String(x.date||""),type:String(x.type||""),note:String(x.note||""),createdAt:+x.createdAt||0})});m.ex.sort((p,q)=>q.date.localeCompare(p.date)||q.createdAt-p.createdAt)}).catch(e=>wlog("older rows",e)).then(go)}else go()},true); }
+    WD.older().then(rs=>{rs.forEach(r=>{const x=Object.assign({id:r.id},r.data||{});if(m._raw)m._raw[x.id]=Object.fromEntries(Object.entries(x).filter(([q])=>q!="id"&&q!="user_id")); /* v217: keep every saved field so editing an old cost does not drop any */ if(r.coll=="expenses")m.ex.push({id:x.id,date:String(x.date||""),amount:+x.amount||0,cat:String(x.cat||"flex"),note:String(x.note||""),createdAt:+x.createdAt||0});else if(r.coll=="income")m.inc.push({id:x.id,src:String(x.src||""),amount:+x.amount||0,date:String(x.date||""),type:String(x.type||""),note:String(x.note||""),createdAt:+x.createdAt||0})});m.ex.sort((p,q)=>q.date.localeCompare(p.date)||q.createdAt-p.createdAt)}).catch(e=>wlog("older rows",e)).then(go)}else go()},true); }
 
 }
 // ---------- first-time questions: real examples to ask about, and saving the answers ----------
@@ -1248,13 +1248,13 @@ async function wobCache(){try{saveCache(await load())}catch(e){try{localStorage.
 let CUID="";
 function readCache(uid){try{const c=JSON.parse(localStorage.getItem("w-cache")||"null");if(c&&c.uid==uid&&c.R&&c.R.by){CUID=uid;return c.R}}catch(e){}CUID=uid;return null}
 // v217: when the app comes back to the front / gets focus / gets its connection back: send waiting saves, and redraw if another device changed something
-let _wr=0;async function wdResume(force){if(!CUID)return;if(!force&&Date.now()-_wr<3000)return;_wr=Date.now();try{const n=await WD.flush();if(n||await WD.changed()){const R=await load();saveCache(R);softApply(R)}}catch(e){wlog("resume",e)}}
+let _wr=0;async function wdResume(force){if(!CUID)return;if(!force&&Date.now()-_wr<3000)return;_wr=Date.now();try{const n=await WD.flush();if(n||await WD.changed()){const R=await load(true);softApply(R)}}catch(e){wlog("resume",e)}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")wdResume()});window.addEventListener("focus",()=>wdResume());window.addEventListener("online",()=>wdResume(true));
 function saveCache(R,uid){uid=uid||CUID;try{const t=JSON.stringify({uid,R,at:Date.now()});if(t.length<3.5e6)localStorage.setItem("w-cache",t);else localStorage.removeItem("w-cache")}catch(e){try{localStorage.removeItem("w-cache")}catch(_){}}}
 // fresh data arrived: redraw in place, but never while a sheet is open (he may be typing)
 function softApply(R){const sh=document.getElementById("sheet");if(sh&&sh.classList.contains("on")){setTimeout(()=>softApply(R),1000);return}
  try{const c=OK&&document.querySelector(`.card[data-k="${OK}"]`);sessionStorage.setItem("w-ui",JSON.stringify({ok:OK,top:c?c.scrollTop:0,cw:window._cwSt?window._cwSt():null,t:Date.now()}))}catch(e){}
- start(model(R),1)}
+ WD.commit();saveCache(R);start(model(R),1)}
 window._wobRefresh=async()=>{const R=await load();saveCache(R);start(model(R),1)};
 const smsGo=()=>{if(SMS_LINK!=null&&window._smsLog){const t=SMS_LINK;SMS_LINK=null;setTimeout(()=>window._smsLog(t),300)}setTimeout(()=>window._smsAI&&window._smsAI(),1500)};
 // ---------- boot ----------
@@ -1310,7 +1310,7 @@ const resetScreen=ses=>{const P=location.pathname.includes('/new/')?'../':'';
  window._tourEnd=()=>prog(null,"tour_at");
  // open straight away from the last data saved on this phone, then refresh quietly (Beshr 2026-11-24: no loading screen)
  const uid=data.session.user&&data.session.user.id,c=readCache(uid);
- if(c){start(model(c));try{const R=await load();saveCache(R,uid);prog(R.set);if(JSON.stringify(R)!=JSON.stringify(c))softApply(R);WD.init().then(n=>{if(n)wdResume(true)}).catch(e=>wlog("queue",e))}catch(e){wlog("load",e)}window.__spReady=1;smsGo();PUSH.sync().catch(()=>{});if(location.hash=="#friends")setTimeout(()=>window._friends(),600);return}
+ if(c){start(model(c));try{const R=await load(true);prog(R.set);if(JSON.stringify(R)!=JSON.stringify(c))softApply(R);else{WD.commit();saveCache(R,uid)}WD.init().then(n=>{if(n)wdResume(true)}).catch(e=>wlog("queue",e))}catch(e){wlog("load",e)}window.__spReady=1;smsGo();PUSH.sync().catch(()=>{});if(location.hash=="#friends")setTimeout(()=>window._friends(),600);return}
  gate(`<span class="think" style="justify-content:center"><i></i>${tx("Loading your data","أحمّل بياناتك")}</span>`);
  const R=await load();saveCache(R,uid);WD.init().then(n=>{if(n)wdResume(true)}).catch(e=>wlog("queue",e));prog(R.set);const m=model(R);document.getElementById("gate").remove();start(m);if(location.hash=="#friends")setTimeout(()=>window._friends(),600);window.__spReady=1;smsGo();PUSH.sync().catch(()=>{})}
  catch(e){window.__spReady=1;gate(`${tx("Couldn't load your data. Check your connection and reload.","ما قدرت أحمّل بياناتك. تأكد من الاتصال وحدّث الصفحة.")}<br><small style="color:${G}">${esc(e&&e.message||e)}</small>`)}})();

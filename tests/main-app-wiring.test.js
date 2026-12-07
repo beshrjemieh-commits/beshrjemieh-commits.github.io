@@ -4,7 +4,7 @@ const app = fs.readFileSync(root + "new/app.js", "utf8"), idx = fs.readFileSync(
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 ok(/const put=\(coll,id,data\)=>WD\.put\(coll,id,data\),del=\(coll,id\)=>WD\.del\(coll,id\)/.test(app), "put/del go through WD");
 ok(!/from\("app_docs"\)\.upsert/.test(app), "no direct upsert left in new/app.js");
-ok(/await WD\.rows\(C\)/.test(app), "load() reads through WD.rows");
+ok(/await WD\.rows\(C,\{peek\}\)/.test(app), "load() reads through WD.rows");
 ok(!/\.in\("coll",C\)/.test(app), "load() no longer pages the whole table itself");
 ok(/visibilitychange",\(\)=>\{if\(document\.visibilityState=="visible"\)wdResume\(\)/.test(app) && /addEventListener\("focus"/.test(app) && /addEventListener\("online"/.test(app), "resume on visible, focus, online");
 ok(/WD\.init\(\)/.test(app), "queue replays after the first load");
@@ -17,4 +17,7 @@ ok(/safe\.js\?v=217"><\/script><script src="wdata\.js\?v=217"><\/script><script 
 ok(/\.\.\/safe\.js\?v=217.*\.\.\/wdata\.js\?v=217.*app\.js/.test(nidx), "new/index.html loads them too");
 ok(/"wdata\.js"/.test(sw) && /"safe\.js"/.test(sw), "wdata.js and safe.js are in the service worker SHELL");
 ok(/CACHE = "wallet-v217"/.test(sw), "still v217");
+ok(/load\(true\);softApply\(R\)/.test(app), "background reload is only peeked at; the screen adopts it in softApply");
+ok(/WD\.commit\(\);saveCache\(R\);start\(model\(R\),1\)\}\nwindow\._wobRefresh/.test(app), "softApply commits the new versions only when it redraws");
+ok(/m\._raw\)m\._raw\[x\.id\]=/.test(app), "older rows paged in keep all their fields for editing (_raw)");
 console.log("ok - main app wiring (" + n + " checks)");

@@ -73,7 +73,8 @@
     if(!WINDOWED[c]) return null;
     await load("settings"); const bal = cache.settings && cache.settings.get("balance"); if(!bal) return null;
     const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - WINDOW_MONTHS); const cut = ymd(t), as = String(bal.asOf || "0000-00-00");
-    return as < cut ? as : cut;
+    const asM = as.slice(0, 7) + "-01"; // the whole month of the starting point
+    return asM < cut ? asM : cut;
   }
   async function fetchRows(c, o){
     const out = []; let from = 0;
@@ -156,7 +157,7 @@
     if(known === undefined) res = await sb.from("app_docs").upsert({coll: c, id, data, updated_at: ts}, {onConflict: "user_id,coll,id"}).select("updated_at");
     else { let q = sb.from("app_docs").update({data, updated_at: ts}).eq("coll", c).eq("id", id); q = known === null ? q.is("updated_at", null) : q.eq("updated_at", known); res = await q.select("updated_at"); }
     if(res.error){
-      if(isNet(res.error)){ if(o.replay){ const x = new Error("offline"); x.net = true; throw x; } return enqueue({coll: c, id, kind: patch ? "patch" : "set", data: patch ? undefined : data, patch}); }
+      if(isNet(res.error)){ if(o.replay){ const x = new Error("offline"); x.net = true; throw x; } return enqueue({coll: c, id, kind: patch ? "patch" : "set", data: patch ? undefined : data, patch, known}); }
       throw err(res.error);
     }
     if(known !== undefined && !(res.data && res.data.length)) return conflict(c, id, patch, o);
@@ -200,7 +201,7 @@
               const {data, error} = await sb.from("app_docs").select("id,data,updated_at").eq("coll", c).eq("id", op.id); if(error) throw error;
               const row = data && data[0]; if(!row){ const x = new Error("row is gone"); x.code = "gone"; throw x; }
               await commit(c, op.id, applyPatch(row.data, op.patch), op.patch, row.updated_at || null, {replay: 1});
-            } else { await commit(c, op.id, op.data, null, meta[c].has(op.id) ? meta[c].get(op.id) : undefined, {replay: 1}); }
+            } else { /* replay against the version the save was made from, even after a restart */ await commit(c, op.id, op.data, null, "known" in op ? op.known : (meta[c].has(op.id) ? meta[c].get(op.id) : undefined), {replay: 1}); }
           }
         }catch(e){
           if(e && (e.net || isNet(e))){ break; }                     // still offline: keep the rest for next time
