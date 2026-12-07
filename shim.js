@@ -165,7 +165,7 @@
       const tools = Array.isArray(opts.tools) ? opts.tools : [];
       const byName = Object.fromEntries(tools.map(t => [t.name, t]));
       const toolDefs = tools.map(t => ({name:t.name, description:t.description, input_schema:t.inputSchema || {type:"object", properties:{}}}));
-      const tier = ({quick:1, default:1, complex:1})[opts.modelTier] ? opts.modelTier : "default";
+      const tier = ({quick:1, default:1})[opts.modelTier] ? opts.modelTier : "default"; // v216: no "complex" (top tier) from the page
       let all = "", last = "", truncated = false;
       for (let r = 0; r < 6; r++) {
         const data = await round({messages:msgs, tools: toolDefs, tier, effort:opts.effort, json:asJson}, signal);
@@ -200,7 +200,7 @@
 
     const sample = (input, opts) => run(input, opts, false);
     sample.json = (input, opts) => run(input, opts, true);
-    sample.limits = async () => ({maxPromptBytes:262144, images:{maxCount:5, maxInputBytes:20e6, mediaTypes:IMG_TYPES}, tools:{maxCount:20}, modelTiers:["default","complex","quick"]});
+    sample.limits = async () => ({maxPromptBytes:262144, images:{maxCount:5, maxInputBytes:20e6, mediaTypes:IMG_TYPES}, tools:{maxCount:20}, modelTiers:["default","quick"]});
     return Object.freeze(sample);
   }
   const sampleNS = makeSample(sb, SUPABASE_URL + "/functions/v1/ai");
@@ -208,43 +208,66 @@
   window.claude = { use: async name => { if(name === "db"){ await ready; return db; } if(name === "assets"){ await ready; return assets; } if(name === "sample"){ await ready; return sampleNS; } return null; } };
 
   /* ---------- sign-in screen ---------- */
-  const css = `#authGate{position:fixed;inset:0;z-index:1000;background:var(--bg,#F8FAFC);color:var(--fg,#0F172A);display:flex;align-items:flex-start;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow:auto}
-#authGate .box{width:100%;max-width:400px;display:flex;flex-direction:column;gap:12px;margin:auto 0}#authGate.kb{padding-top:12px;padding-bottom:12px}#authGate.kb img,#authGate.kb p{display:none}#authGate.kb h1{font-size:24px;margin:0}
-#authGate img{width:64px;height:64px;border-radius:16px}
-#authGate h1{font-size:30px;margin:4px 0 0;letter-spacing:-.02em}
-#authGate p{margin:0;color:var(--muted,#64748B)}
-#authGate form{background:var(--surface,#fff);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-top:8px}
-#authGate label{font-size:13px;font-weight:600;color:var(--muted,#64748B)}
-#authGate input{height:46px;border-radius:12px;border:1px solid var(--line,#E2E8F0);background:var(--bg,#F8FAFC);color:var(--fg,#0F172A);padding:0 12px;font-size:16px;width:100%;box-sizing:border-box}
-#authGate button{height:46px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer}
-#authGate .go{background:var(--accent,#2563EB);color:#fff}
-#authGate .sw{background:none;color:var(--accent,#2563EB)}
-#authGate .st{min-height:1.3em;font-size:14px;text-align:center;color:var(--muted,#64748B)}
-#authGate .st.err{color:var(--bad,#DC2626)}`;
+  /* v216: sign-in uses the app look (IBM Plex, navy top with a wave, blue button), same as the welcome screen */
+  const css = `#authGate{position:fixed;inset:0;z-index:1000;background:#F1F5F9;color:#0F172A;display:block;overflow:auto;-webkit-overflow-scrolling:touch;font-family:"IBM Plex Sans","IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+#authGate .agw{max-width:440px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+#authGate .agt{position:relative;background:#0F2A4A;color:#fff;text-align:center;padding:calc(max(22px,env(safe-area-inset-top)) + 14px) 24px 18px}
+#authGate .agt img{width:64px;height:64px;border-radius:16px;display:block;margin:6px auto 10px;box-shadow:0 8px 20px -10px rgba(0,0,0,.6)}
+#authGate h1{font-size:26px;font-weight:600;margin:0;letter-spacing:-.01em}
+#authGate .agv{display:block;width:100%;height:26px;margin-top:-1px;background:linear-gradient(#0F2A4A 50%,#F1F5F9 50%);fill:#F1F5F9}
+#authGate .agb{flex:1;display:flex;flex-direction:column;gap:12px;padding:8px 20px calc(24px + env(safe-area-inset-bottom))}
+#authGate.kb .agb{padding-bottom:12px}#authGate.kb .agt{padding-top:12px;padding-bottom:8px}#authGate.kb .agt img,#authGate.kb p{display:none}#authGate.kb h1{font-size:22px}
+#authGate p{margin:0;color:#64748B;font-size:15px;line-height:1.45}
+#authGate form{background:#fff;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+#authGate label{font-size:13px;font-weight:600;color:#64748B}
+#authGate input{height:48px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;color:#0F172A;padding:0 12px;font:16px inherit;font-family:inherit;width:100%;box-sizing:border-box}
+#authGate button{height:48px;border:none;border-radius:14px;font:600 16px inherit;font-family:inherit;cursor:pointer}
+#authGate .go{background:#2563EB;color:#fff;min-height:50px}#authGate .go:disabled{opacity:.6}
+#authGate .sw,#authGate .fg,#authGate .lg{background:none;color:#2563EB;min-height:44px;height:44px}
+#authGate .fg{font-size:14px;font-weight:500;height:36px;min-height:36px;align-self:flex-start;padding:0}
+#authGate .st{min-height:1.3em;font-size:14px;text-align:center;color:#64748B}
+#authGate .st.err{color:#DC2626}`;
   function gate(){
     if(document.getElementById("authGate")) return;
     const st = document.createElement("style"); st.textContent = css + `
-#authGate[dir=rtl] .box{text-align:right}#authGate[dir=rtl] input{text-align:left}#authGate .lg{background:none;color:var(--accent,#2563EB);font-size:16px;font-weight:600;height:44px;min-height:44px}`; document.head.appendChild(st);
+#authGate[dir=rtl] .agb{text-align:right}#authGate[dir=rtl] input{text-align:left}#authGate .agt .lg{position:absolute;top:max(14px,env(safe-area-inset-top));inset-inline-end:14px;color:#fff;background:rgba(255,255,255,.14);border-radius:22px;padding:0 14px;font-size:14px;height:44px}#authGate.kb .agt .lg{top:6px}`; document.head.appendChild(st);
     const g = document.createElement("div"); g.id = "authGate";
-    let AR = false; try{ AR = localStorage.getItem("w-lang") === "ar"; }catch(e){}
+    let AR = false; try{ let l = localStorage.getItem("w-lang"); if(!l){ l = /^ar/i.test(navigator.language || "") ? "ar" : "en"; localStorage.setItem("w-lang", l); } AR = l === "ar"; }catch(e){} // v216: phone language by default
     const T = (en, ar) => AR ? ar : en;
-    let signup = false, msg = "", bad = false;
+    let signup = /[?&]join=1\b/.test(location.search), forgot = false, msg = "", bad = false; // v216: ?join=1 (from the welcome screen) opens on Create account
     const errTx = m => /invalid login|invalid credentials/i.test(m) ? T("Email or password is not correct.","البريد أو كلمة السر غير صحيحة.") : /already registered|already exists/i.test(m) ? T("This email is already registered. Try signing in.","هذا البريد مسجل من قبل. جرب تسجيل الدخول.") : /rate limit|too many|seconds/i.test(m) ? T("Too many tries. Wait a moment and try again.","محاولات كثيرة. انتظر شوي وجرب مرة ثانية.") : /network|fetch/i.test(m) ? T("No connection. Check your internet and try again.","ما فيه اتصال. تأكد من الإنترنت وجرب مرة ثانية.") : /password/i.test(m) ? T("Password must be at least 6 characters.","كلمة السر لازم تكون 6 خانات على الأقل.") : /email/i.test(m) ? T("Check your email address and try again.","تأكد من البريد الإلكتروني وجرب مرة ثانية.") : T("Something went wrong. Try again.","صار خطأ. جرب مرة ثانية.");
     function draw(){
       const em = (g.querySelector("#gEmail") || {}).value || "", pw = (g.querySelector("#gPass") || {}).value || "";
       g.dir = AR ? "rtl" : "ltr"; g.lang = AR ? "ar" : "en";
-      g.innerHTML = `<div class="box"><img src="icon-192.png" alt=""><h1>${T("Smart Wallet","المحفظة الذكية")}</h1><p>${T("Your balance, spending, prices and deals in one place.","رصيدك ومصاريفك والأسعار والصفقات في مكان واحد.")}</p>
+      const top = `<div class="agt"><button class="lg" type="button">${AR ? "English" : "العربية"}</button><img src="icon-192.png" alt=""><h1>${T("Smart Wallet","المحفظة الذكية")}</h1></div><svg class="agv" viewBox="0 0 786 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0,20 C98,0 295,0 393,20 C491,40 688,40 786,20 L786,40 L0,40Z"/></svg>`;
+      g.innerHTML = forgot
+      ? `<div class="agw">${top}<div class="agb"><p>${T("Enter your email and we will send you a link to choose a new password.","اكتب بريدك الإلكتروني وبنرسل لك رابط تختار منه كلمة سر جديدة.")}</p>
+      <form novalidate><label for="gEmail">${T("Email","البريد الإلكتروني")}</label><input id="gEmail" type="email" dir="ltr" autocomplete="email" inputmode="email">
+      <button class="go" type="submit">${T("Send reset link","أرسل رابط التغيير")}</button><div class="st${bad ? " err" : ""}" role="status">${msg}</div></form>
+      <button class="sw" type="button">${T("Back to sign in","رجوع لتسجيل الدخول")}</button></div></div>`
+      : `<div class="agw">${top}<div class="agb"><p>${T("Your balance, spending, prices and deals in one place.","رصيدك ومصاريفك والأسعار والصفقات في مكان واحد.")}</p>
       <form novalidate><label for="gEmail">${T("Email","البريد الإلكتروني")}</label><input id="gEmail" type="email" dir="ltr" autocomplete="email" inputmode="email">
       <label for="gPass">${T("Password","كلمة السر")}</label><input id="gPass" type="password" dir="ltr" autocomplete="${signup ? "new-password" : "current-password"}">
+      ${signup ? "" : `<button class="fg" type="button">${T("Forgot password?","نسيت كلمة السر؟")}</button>`}
       <button class="go" type="submit">${signup ? T("Create account","إنشاء حساب") : T("Sign in","تسجيل الدخول")}</button><div class="st${bad ? " err" : ""}" role="status">${msg}</div></form>
-      <button class="sw" type="button">${signup ? T("Have an account? Sign in","عندك حساب؟ سجل دخولك") : T("New here? Create an account","جديد هنا؟ سوّ حساب")}</button>
-      <button class="lg" type="button">${AR ? "English" : "العربية"}</button></div>`;
-      g.querySelector("#gEmail").value = em; g.querySelector("#gPass").value = pw;
-      const go = g.querySelector(".go"), sw = g.querySelector(".sw");
+      <button class="sw" type="button">${signup ? T("Have an account? Sign in","عندك حساب؟ سجل دخولك") : T("New here? Create an account","جديد هنا؟ سوّ حساب")}</button></div></div>`;
+      const pwEl = g.querySelector("#gPass"); g.querySelector("#gEmail").value = em; if(pwEl) pwEl.value = pw;
+      const go = g.querySelector(".go"), sw = g.querySelector(".sw"), fg = g.querySelector(".fg");
       g.querySelector(".lg").onclick = () => { AR = !AR; try{ localStorage.setItem("w-lang", AR ? "ar" : "en"); }catch(e){} msg = ""; bad = false; draw(); };
-      sw.onclick = () => { signup = !signup; msg = ""; bad = false; draw(); };
+      sw.onclick = () => { if(forgot) forgot = false; else signup = !signup; msg = ""; bad = false; draw(); };
+      if(fg) fg.onclick = () => { forgot = true; msg = ""; bad = false; draw(); };
       g.querySelector("form").onsubmit = async e => {
-        e.preventDefault(); const s = g.querySelector(".st"), email = g.querySelector("#gEmail").value.trim(), password = g.querySelector("#gPass").value;
+        e.preventDefault(); const s = g.querySelector(".st"), email = g.querySelector("#gEmail").value.trim();
+        if(forgot){
+          if(!/^\S+@\S+\.\S+$/.test(email)){ msg = T("Check your email address and try again.","تأكد من البريد الإلكتروني وجرب مرة ثانية."); bad = true; s.textContent = msg; s.className = "st err"; return; }
+          go.disabled = true; s.className = "st"; s.textContent = T("Sending…","جاري الإرسال…");
+          const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + "/"});
+          go.disabled = false;
+          // same answer whether or not the email has an account (nobody can probe who is registered)
+          if(error && /rate limit|too many|seconds|network|fetch/i.test(error.message)){ msg = errTx(error.message); bad = true; s.textContent = msg; s.className = "st err"; return; }
+          msg = T("If this email has an account, a link is on its way (check spam too). Choose your new password there, then sign in here.","إذا هذا البريد له حساب، الرابط في الطريق (شيك على الرسائل غير المرغوبة كمان). اختر كلمة السر الجديدة منه، وبعدها سجل دخولك هنا."); bad = false; s.textContent = msg; s.className = "st"; return;
+        }
+        const password = g.querySelector("#gPass").value;
         s.className = "st"; if(!email || password.length < 6){ msg = T("Enter your email and a password of at least 6 characters.","اكتب بريدك الإلكتروني وكلمة سر من 6 خانات على الأقل."); bad = true; s.textContent = msg; s.className = "st err"; return; }
         go.disabled = true; s.textContent = signup ? T("Creating your account…","جاري إنشاء حسابك…") : T("Signing in…","جاري تسجيل الدخول…");
         const {data, error} = signup ? await sb.auth.signUp({email, password}) : await sb.auth.signInWithPassword({email, password});

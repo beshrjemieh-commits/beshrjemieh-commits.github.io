@@ -72,6 +72,7 @@ body .wob .top,body .wob .body,body .wob .foot,body .wgd .wgh,body .wgd .gs{padd
 .wob .row .v{display:flex;align-items:center;gap:2px;color:${G};font-size:15px}
 .wob .row .v input{width:72px;border:0;border-bottom:1px dashed #CBD5E1;outline:0;background:none;text-align:end;font-size:16px;font-weight:500;color:#0F172A;padding:2px 0}
 .wob .row .v input:focus,.wob .row input.n:focus{border-bottom-color:${BLUE}}
+.wob .row .v input::placeholder{color:#94A3B8;opacity:1}
 .wob .wx{width:32px;height:32px;border:0;background:none;color:#94A3B8;font-size:16px;cursor:pointer;display:grid;place-items:center}
 .wob .add{border:0;background:none;color:${BLUE};font-size:15px;font-weight:500;height:40px;cursor:pointer;padding:0}
 .wob .pills{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 2px}
@@ -236,8 +237,14 @@ body .wob .top,body .wob .body,body .wob .foot,body .wgd .wgh,body .wgd .gs{padd
 let cssOn=false;const css=()=>{if(cssOn)return;cssOn=true;const s=document.createElement("style");s.textContent=CSS;document.head.appendChild(s)};
 
 /* ================= first-time questions ================= */
+// bills:start (tests/bills.test.js loads this block)
 const BILL={rent:["Rent","الإيجار","house",2500],util:["Electricity & water","الكهرباء والماء","receipt",330],phone:["Phone & internet","الجوال والإنترنت","device-mobile",345],market:["Groceries","المقاضي","basket",900],
  car:["Car payment","قسط السيارة","credit-card",1800],iqama:["Iqama","الإقامة","shield-check",420],fuel:["Fuel","البنزين","fire",400],family:["Family","العائلة","users",1000],debt:["Installments (Tabby, Tamara…)","أقساط (تابي، تمارا…)","calendar-blank",500],custom:["Something else","شيء ثاني","plus-circle",0]};
+// v216: setup bills start empty: the amounts are only grey examples (placeholders) and count as 0 until the user types them
+const newBills=()=>["rent","util","phone","market"].map(k=>({k,amt:0,name:""}));
+const billPh=k=>BILL[k][3]?fm(BILL[k][3]):"0";
+const billsToSave=bills=>bills.filter(b=>+b.amt>0).map(b=>({k:b.k,amt:+b.amt,name:b.name}));
+// bills:end
 const GOAL={trip:["A trip","سفرة",4600,6],emergency:["A safety cushion","مبلغ للطوارئ",10000,10],phone:["A new phone","جوال جديد",4000,5],car:["A car","سيارة",40000,24],umrah:["Umrah","عمرة",3500,4],other:["Something else","شيء ثاني",2000,6]};
 const ord=n=>AR?`يوم ${n}`:n+(n%10==1&&n!=11?"st":n%10==2&&n!=12?"nd":n%10==3&&n!=13?"rd":"th");
 const monAt=m=>{const d=new Date();d.setMonth(d.getMonth()+m);return d.toLocaleDateString(AR?"ar-SA-u-nu-latn-ca-gregory":"en-GB",{month:"short",year:"numeric"})};
@@ -278,7 +285,7 @@ function flashAnim(root){const el=root.querySelector(".fnew");if(!el)return;cons
 function setup(ctx){
  css();AR=ctx.lang=="ar";
  const pools=ctx.pools||{},pick=a=>a&&a.length?a[Math.floor(Math.random()*a.length)]:null;
- const S={i:0,knew:null,salary:ctx.salary?String(ctx.salary):"",payday:ctx.payday||27,bills:["rent","util","phone","market"].map(k=>({k,amt:BILL[k][3],name:""})),addB:false,
+ const S={i:0,knew:null,salary:ctx.salary?String(ctx.salary):"",payday:ctx.payday||27,bills:newBills(),addB:false,
   goals:[],addG:false,flash:(a=>{if(!a||!a.length)return null;a=a.slice().sort((x,y)=>(1-y.price/y.was)-(1-x.price/x.was));const big=a.filter(x=>1-x.price/x.was>=.4);return big.length?big[Math.floor(Date.now()/864e5)%big.length]:a[0]})(pools.flash),fAns:null,forsa:pick(pools.forsa),dAns:null};
  const N=3,root=document.createElement("div");root.className="wob";root.dir=AR?"rtl":"ltr";root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");
  root.innerHTML=`<div class="top"><div class="wbar"><button class="bk" aria-label="${T("Back","رجوع")}">${PH("caret-left")}</button><div class="seg">${"<i></i>".repeat(N-1)}</div><button class="lg">${AR?"English":"العربية"}</button></div><div class="tw"><div class="kk"></div><h1></h1><p class="ld"></p></div><div class="wwv">${WAVE}</div></div><div class="body"><div class="stage"></div></div><div class="foot"><button class="cta"></button><button class="wlnk"></button></div>`;
@@ -294,8 +301,8 @@ function setup(ctx){
   {kk:T("1 of 2","1 من 2"),h:T("How much lands in your account each month?","كم ينزل في حسابك كل شهر؟"),ld:T("Your salary after deductions.","راتبك بعد الخصومات."),cta:T("Continue","متابعة"),ok:()=>+S.salary>0,
    html:()=>`<div class="cd tab"><span class="ctb">${PH("wallet")}</span><div class="ck">${T("Salary","الراتب")}</div><label class="wamt"><b>${RS}</b><input id="wsal" inputmode="numeric" placeholder="0" value="${S.salary?fm(S.salary):""}" aria-label="${T("Salary","الراتب")}"></label>
    <div class="pd"><span>${T("It arrives on the","ينزل")}</span><span class="stp"><button data-pd="-1" aria-label="-">−</button><b id="wpd">${ord(S.payday)}</b><button data-pd="1" aria-label="+">+</button></span></div></div>`},
-  {kk:T("2 of 2","2 من 2"),h:T("Your biggest monthly bills","أكبر فواتيرك الشهرية"),ld:T("Change the amounts and add any bill you pay every month.","عدّل المبالغ وأضف أي فاتورة تدفعها كل شهر."),cta:T("See my month","شوف شهري"),ok:()=>true,
-   html:()=>`<div class="cd tab"><span class="ctb">${PH("receipt")}</span><div class="ck">${T("Must pay","التزامات")}<small id="wbt">${M(sum(S.bills.map(b=>b.amt)))}</small></div><div style="margin-top:10px">${S.bills.map((b,i)=>`<div class="row"><span class="ic">${PH(BILL[b.k][2])}</span><span class="wnm">${b.k=="custom"?`<input class="n" data-bn="${i}" placeholder="${T("Name it","سمّها")}" value="${esc(b.name)}" maxlength="40">`:BILL[b.k][AR?1:0]}</span><span class="v"><input data-ba="${i}" inputmode="numeric" value="${b.amt?fm(b.amt):""}" placeholder="0" aria-label="${esc(bName(b))}"></span><button class="wx" data-bx="${i}" aria-label="${T("Remove","حذف")}">${PH("x")}</button></div>`).join("")}</div>
+  {kk:T("2 of 2","2 من 2"),h:T("Your biggest monthly bills","أكبر فواتيرك الشهرية"),ld:T("The grey numbers are only examples and count as 0. Type your real amount, or leave it empty.","الأرقام الرمادية أمثلة فقط وتُحسب صفر. اكتب مبلغك، أو اتركها فاضية."),cta:T("See my month","شوف شهري"),ok:()=>true,
+   html:()=>`<div class="cd tab"><span class="ctb">${PH("receipt")}</span><div class="ck">${T("Must pay","التزامات")}<small id="wbt">${M(sum(S.bills.map(b=>b.amt)))}</small></div><div style="margin-top:10px">${S.bills.map((b,i)=>`<div class="row"><span class="ic">${PH(BILL[b.k][2])}</span><span class="wnm">${b.k=="custom"?`<input class="n" data-bn="${i}" placeholder="${T("Name it","سمّها")}" value="${esc(b.name)}" maxlength="40">`:BILL[b.k][AR?1:0]}</span><span class="v"><input data-ba="${i}" inputmode="numeric" value="${b.amt?fm(b.amt):""}" placeholder="${billPh(b.k)}" aria-label="${esc(bName(b))}"></span><button class="wx" data-bx="${i}" aria-label="${T("Remove","حذف")}">${PH("x")}</button></div>`).join("")}</div>
    ${S.addB?`<div class="pills">${Object.keys(BILL).filter(k=>k=="custom"||!S.bills.some(b=>b.k==k)).map(k=>`<button class="pill" data-pb="${k}">${BILL[k][AR?1:0]}</button>`).join("")}</div>`:`<button class="add" data-ab="1">+ ${T("Add another bill","أضف فاتورة ثانية")}</button>`}</div>`},
   {kk:T("Your month","شهرك"),h:T("Here is your month.","هذا شهرك."),ld:"",cta:T("Show me around","وريني التطبيق"),ok:()=>true,
    html:()=>{const F=fit(),sal=F.sal||1,nx=new Date(),pd=new Date(nx.getFullYear(),nx.getMonth()+(nx.getDate()>=S.payday?1:0),S.payday),days=Math.max(1,Math.round((pd-new Date(pd.getFullYear(),pd.getMonth()-1,S.payday))/864e5));
@@ -318,7 +325,7 @@ function setup(ctx){
  const okBtn=()=>{$(".cta").disabled=!V[S.i].ok()};
  const go=d=>{if(busy)return;let n=S.i+d;if(n<0)return;if(n>=V.length)return finish("tour");S.i=n;paint(d)};
  async function finish(how){if(busy)return;busy=true;const F=fit();
-  const ans={knew:S.knew,salary:+S.salary||0,payday:S.payday,bills:S.bills.filter(b=>+b.amt>0).map(b=>({k:b.k,amt:+b.amt,name:b.name})),goals:F.gs.map(g=>({name:gName(g),target:+g.target,months:g.months,give:Math.round(g.give)})),
+  const ans={knew:S.knew,salary:+S.salary||0,payday:S.payday,bills:billsToSave(S.bills),goals:F.gs.map(g=>({name:gName(g),target:+g.target,months:g.months,give:Math.round(g.give)})),
    flash:S.fAns=="yes"?S.flash:null,forsa:S.dAns?{name:(S.dAns=="new"?S.forsa.new.name:S.forsa.used.name)||S.forsa.name,kind:S.dAns}:null};
   if(!ctx.preview&&ctx.save&&how!="skip"){$(".cta").textContent=T("Setting up your wallet…","جاري تجهيز محفظتك…");try{await ctx.save(ans)}catch(e){busy=false;$(".cta").textContent=T("Couldn't save. Try again","ما انحفظ. جرب مرة ثانية");return}}
   if(!ctx.preview&&how=="skip"&&ctx.skip)try{await ctx.skip()}catch(e){}
@@ -332,7 +339,7 @@ function setup(ctx){
   if(d.pd){S.payday=((S.payday-1+ +d.pd+31)%31)+1;$("#wpd").textContent=ord(S.payday);return}
   if(d.bx!=null){S.bills.splice(+d.bx,1);paint();return}
   if(d.ab){S.addB=true;paint();return}
-  if(d.pb){S.bills.push({k:d.pb,amt:BILL[d.pb][3],name:""});S.addB=false;paint();const l=root.querySelectorAll(d.pb=="custom"?"[data-bn]":"[data-ba]");l[l.length-1].focus();return}
+  if(d.pb){S.bills.push({k:d.pb,amt:0,name:""});S.addB=false;paint();const l=root.querySelectorAll(d.pb=="custom"?"[data-bn]":"[data-ba]");l[l.length-1].focus();return}
   if(d.gx!=null){S.goals.splice(+d.gx,1);paint();return}
   if(d.ag){S.addG=true;paint();return}
   if(d.pg){const g=GOAL[d.pg];S.goals.push({k:d.pg,target:g[2],months:g[3],name:""});S.addG=false;paint();return}
