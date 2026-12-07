@@ -261,7 +261,7 @@ const monAt=m=>{const d=new Date();d.setMonth(d.getMonth()+m);return d.toLocaleD
 const pad2=n=>String(n).padStart(2,"0");
 const untilMidnight=()=>{const n=new Date(),m=new Date(n);m.setHours(24,0,0,0);const s=Math.max(0,(m-n)/1000|0);return T(`${s/3600|0}h ${pad2(s/60%60|0)}m`,`${s/3600|0}س ${pad2(s/60%60|0)}د`)};
 function flashHTML(f,ans,v){
- if(!f)return `<div class="cd"><div class="q">${T("No sale to show right now.","ما فيه تخفيض نعرضه الحين.")}</div></div>`;
+ if(!f)return `<div class="cd"><div class="q">${T("No sale right now.","ما فيه تخفيض الحين.")}</div></div>`;
  const pc=Math.round((1-f.price/f.was)*100),save=Math.round((f.was-f.price)*100)/100,year=Math.round(save*12),ppl=Math.max(1,+f.people||1);
  const has=k=>v=="G"?"AFBCE".includes(k):v==k;
  const photo=h=>`<div class="fhero" style="height:${h}px"><div class="fimg">${f.photo?`<img src="${esc(f.photo)}" alt="">`:`<span class="fico">${PH("basket")}</span>`}</div>
@@ -270,7 +270,7 @@ function flashHTML(f,ans,v){
    <div class="fpp"><s class="fold">${M(f.was)}</s><b class="fnew" data-from="${f.was}" data-to="${f.price}">${M(f.price)}</b></div></div>
    <div class="fsave">${PH("tag")} ${T(`You save ${M(save)}`,`توفّر ${M(save)}`)}</div>`;
  const duel=f.hiStore?`<div class="fduel">${[[f.store,f.price,1],[f.hiStore,f.was,0]].map(([st,pr,win])=>`<div class="fdr${win?" w":""}"><span class="fdn">${esc(st)}</span><span class="fdb"><i data-w="${Math.round(pr/f.was*100)}%"></i></span><b>${M(pr)}</b></div>`).join("")}</div>`:"";
- const yr=`<div class="fyr"><svg viewBox="0 0 80 28" class="fsp"><path d="M2 26 L20 21 L38 17 L56 10 L78 3"/></svg><span>${T(`Buy it once a month and keep <b>${M(year)}</b> a year`,`لو تشتريه مرة بالشهر توفّر <b>${M(year)}</b> بالسنة`)}</span></div>`;
+ const yr=`<div class="fyr"><svg viewBox="0 0 80 28" class="fsp"><path d="M2 26 L20 21 L38 17 L56 10 L78 3"/></svg><span>${T(`Buy monthly: save <b>${M(year)}</b>/year`,`اشتره شهرياً: وفّر <b>${M(year)}</b>/سنة`)}</span></div>`;
  const soc=`<div class="fsoc"><span class="fav">${[...Array(Math.min(4,ppl))].map((_,i)=>`<i style="--h:${[210,32,152,262][i]}"></i>`).join("")}</span>${T(`${ppl} ${ppl>1?"shoppers":"shopper"} paid this price`,`${ppl} متسوق دفعوا هالسعر`)}</div>`;
  let body="";
  if(v=="G")body=photo(150)+`<div class="fpad">${price}${duel}${yr}</div>`;
@@ -281,9 +281,9 @@ function flashHTML(f,ans,v){
  else if(v=="D")body=`<div class="fpad" style="margin-top:12px">${price}${soc}</div>`;
  else if(v=="E")body=`<div class="fpad"><div class="ftime solo">${PH("calendar-blank")} ${T("Today only · new pick in","اليوم بس · اختيار جديد بعد")} <b class="fcd">${untilMidnight()}</b></div>${price}</div>`;
  return `<div class="cd tab fcard${ans?" done":""}"><span class="ctb">${PH("shopping-cart")}</span><div class="ck">${T("Store","المتجر")}<span class="bdg">${PH("fire")} ${T("Flash sale","تخفيض سريع")}</span></div>${body}
-  <div class="fbtns"><button class="fadd${ans=="yes"?" on":""}" data-fa="yes">${ans=="yes"?`<span class="fck"></span>${T("Added to your list","انضاف لقائمتك")}`:`${PH("plus-circle")} ${T("Add to my shopping list","أضفه لقائمة التسوق")}`}</button>
+  <div class="fbtns"><button class="fadd${ans=="yes"?" on":""}" data-fa="yes">${ans=="yes"?`<span class="fck"></span>${T("Added to list","انضاف للقائمة")}`:`${PH("plus-circle")} ${T("Add to list","أضف للقائمة")}`}</button>
   <button class="fno${ans=="no"?" on":""}" data-fa="no">${T("Not for me","ما يناسبني")}</button></div></div>
-  <div class="say">${ans=="yes"?T(`<b>Store</b> shows you the lowest price we've seen for it, and where.`,`<b>المتجر</b> يوريك أقل سعر شفناه له، ووين.`):ans=="no"?T("No problem. Store learns what you like from your receipts.","ولا يهمك. المتجر يتعلم اللي تحبه من فواتيرك."):""}</div>`}
+  <div class="say">${ans=="yes"?T(`<b>Store</b> shows its lowest price seen, and where.`,`<b>المتجر</b> يعرض أقل سعر شفناه له، ووين.`):ans=="no"?T("Noted. Store learns your taste from bills.","تمام. المتجر يتعلم ذوقك من فواتيرك."):""}</div>`}
 function flashAnim(root){const el=root.querySelector(".fnew");if(!el)return;const bars=root.querySelectorAll(".fdb i");
  if(el.dataset.done||root.querySelector(".fadd.on,.fno.on")){bars.forEach(i=>{i.style.transition="none";i.style.width=i.dataset.w});return}
  el.dataset.done=1;const a=+el.dataset.from,b=+el.dataset.to,t0=performance.now();
@@ -305,17 +305,17 @@ function setup(ctx){
  const bName=b=>b.k=="custom"&&b.name?b.name:BILL[b.k][AR?1:0],gName=g=>g.k=="other"&&g.name?g.name:GOAL[g.k][AR?1:0];
  // v189: built as a function so the language button can rebuild titles, counter and buttons (QA row 20)
  const mkV=()=>[
-  {kk:T("1 of 2","1 من 2"),h:T("How much lands in your account each month?","كم ينزل في حسابك كل شهر؟"),ld:T("Your salary after deductions.","راتبك بعد الخصومات."),cta:T("Continue","متابعة"),ok:()=>+S.salary>0,
+  {kk:T("1 of 2","1 من 2"),h:T("Monthly salary","الراتب الشهري"),ld:T("After deductions","بعد الخصومات"),cta:T("Continue","تابع"),ok:()=>+S.salary>0,
    html:()=>`<div class="cd tab"><span class="ctb">${PH("wallet")}</span><div class="ck">${T("Salary","الراتب")}</div><label class="wamt"><b>${RS}</b><input id="wsal" inputmode="numeric" placeholder="0" value="${S.salary?fm(S.salary):""}" aria-label="${T("Salary","الراتب")}"></label>
-   <div class="pd"><span>${T("It arrives on the","ينزل")}</span><span class="stp"><button data-pd="-1" aria-label="-">−</button><b id="wpd">${ord(S.payday)}</b><button data-pd="1" aria-label="+">+</button></span></div></div>`},
-  {kk:T("2 of 2","2 من 2"),h:T("Your biggest monthly bills","أكبر فواتيرك الشهرية"),ld:T("The grey numbers are only examples and count as 0. Type your real amount, or leave it empty.","الأرقام الرمادية أمثلة فقط وتُحسب صفر. اكتب مبلغك، أو اتركها فاضية."),cta:T("See my month","شوف شهري"),ok:()=>true,
-   html:()=>`<div class="cd tab"><span class="ctb">${PH("receipt")}</span><div class="ck">${T("Must pay","التزامات")}<small id="wbt">${M(sum(S.bills.map(b=>b.amt)))}</small></div><div style="margin-top:10px">${S.bills.map((b,i)=>`<div class="row"><span class="ic">${PH(BILL[b.k][2])}</span><span class="wnm">${b.k=="custom"?`<input class="n" data-bn="${i}" placeholder="${T("Name it","سمّها")}" value="${esc(b.name)}" maxlength="40">`:BILL[b.k][AR?1:0]}</span><span class="v"><input data-ba="${i}" inputmode="numeric" value="${b.amt?fm(b.amt):""}" placeholder="${billPh(b.k)}" aria-label="${esc(bName(b))}"></span><button class="wx" data-bx="${i}" aria-label="${T("Remove","حذف")}">${PH("x")}</button></div>`).join("")}</div>
-   ${S.addB?`<div class="pills">${Object.keys(BILL).filter(k=>k=="custom"||!S.bills.some(b=>b.k==k)).map(k=>`<button class="pill" data-pb="${k}">${BILL[k][AR?1:0]}</button>`).join("")}</div>`:`<button class="add" data-ab="1">+ ${T("Add another bill","أضف فاتورة ثانية")}</button>`}</div>`},
-  {kk:T("Your month","شهرك"),h:T("Here is your month.","هذا شهرك."),ld:"",cta:T("Show me around","وريني التطبيق"),ok:()=>true,
+   <div class="pd"><span>${T("Payday on the","يوم الراتب")}</span><span class="stp"><button data-pd="-1" aria-label="-">−</button><b id="wpd">${ord(S.payday)}</b><button data-pd="1" aria-label="+">+</button></span></div></div>`},
+  {kk:T("2 of 2","2 من 2"),h:T("Must pay each month","الالتزامات الشهرية"),ld:T("Grey = examples, counted as 0. Type yours or leave empty.","الرمادي أمثلة وتُحسب صفر. اكتب مبلغك أو اتركها فاضية."),cta:T("See my month","شوف شهري"),ok:()=>true,
+   html:()=>`<div class="cd tab"><span class="ctb">${PH("receipt")}</span><div class="ck">${T("Must pay","الالتزامات")}<small id="wbt">${M(sum(S.bills.map(b=>b.amt)))}</small></div><div style="margin-top:10px">${S.bills.map((b,i)=>`<div class="row"><span class="ic">${PH(BILL[b.k][2])}</span><span class="wnm">${b.k=="custom"?`<input class="n" data-bn="${i}" placeholder="${T("Name it","سمّها")}" value="${esc(b.name)}" maxlength="40">`:BILL[b.k][AR?1:0]}</span><span class="v"><input data-ba="${i}" inputmode="numeric" value="${b.amt?fm(b.amt):""}" placeholder="${billPh(b.k)}" aria-label="${esc(bName(b))}"></span><button class="wx" data-bx="${i}" aria-label="${T("Remove","إزالة")}">${PH("x")}</button></div>`).join("")}</div>
+   ${S.addB?`<div class="pills">${Object.keys(BILL).filter(k=>k=="custom"||!S.bills.some(b=>b.k==k)).map(k=>`<button class="pill" data-pb="${k}">${BILL[k][AR?1:0]}</button>`).join("")}</div>`:`<button class="add" data-ab="1">+ ${T("Add must-pay","أضف التزام")}</button>`}</div>`},
+  {kk:T("Done","تم"),h:T("Your month","شهرك"),ld:"",cta:T("Start tour","ابدأ الجولة"),ok:()=>true,
    html:()=>{const F=fit(),sal=F.sal||1,nx=new Date(),pd=new Date(nx.getFullYear(),nx.getMonth()+(nx.getDate()>=S.payday?1:0),S.payday),days=Math.max(1,Math.round((pd-new Date(pd.getFullYear(),pd.getMonth()-1,S.payday))/864e5));
-    const L=[[NAVY,T("Bills","الفواتير"),F.bills,""],["#5B82B0",T("Goals","الأهداف"),F.gt,F.gs.map(g=>`${esc(gName(g))}: ${T("ready by","جاهز في")} ${g.ready?monAt(g.ready):"—"}`).join(" · ")],["#BFD2E6",T("Yours to spend","لك تصرفه"),F.spend,T(`about ${M(Math.round(F.spend/days))} a day`,`تقريباً ${M(Math.round(F.spend/days))} يومياً`)]];
+    const L=[[NAVY,T("Must pay","الالتزامات"),F.bills,""],["#5B82B0",T("Goals","الأهداف"),F.gt,F.gs.map(g=>`${esc(gName(g))}: ${T("ready by","جاهز في")} ${g.ready?monAt(g.ready):"—"}`).join(" · ")],["#BFD2E6",T("Yours to spend","لك تصرفه"),F.spend,T(`about ${M(Math.round(F.spend/days))}/day`,`تقريباً ${M(Math.round(F.spend/days))}/يوم`)]];
     return `<div class="cd tab"><span class="ctb">${PH("chart-pie-slice")}</span><div class="ck">${T("Yours to spend","لك تصرفه")}</div>
-    <div class="wday"><b data-c="${Math.round(F.spend/days)}">${M(0)}</b><span>${T("a day","يومياً")}</span></div>
+    <div class="wday"><b data-c="${Math.round(F.spend/days)}">${M(0)}</b><span>${T("/day","/يوم")}</span></div>
     <div class="wsb">${L.map(l=>`<i data-g="${l[2]/sal}" style="background:${l[0]}"></i>`).join("")}</div>
     <div class="wlg">${L.filter(l=>l[2]>0).map(l=>`<span><i class="wsw" style="background:${l[0]}"></i>${l[1]}</span>`).join("")}</div></div>`}}
  ];
@@ -325,7 +325,7 @@ function setup(ctx){
  let busy=false;
  function paint(dir){const v=V[S.i];$(".seg").querySelectorAll("i").forEach((s,k)=>s.classList.toggle("on",k<S.i));$(".bk").hidden=S.i==0;
   const fill=()=>{$(".kk").textContent=v.kk;$("h1").textContent=v.h;$(".ld").textContent=v.ld;$(".ld").style.display=v.ld?"":"none";stage.innerHTML=v.html();$(".cta").textContent=v.cta;
-   $(".wlnk").textContent=ctx.preview?T("Close","إغلاق"):S.i==V.length-1?T("Open my wallet","افتح محفظتي"):T("Skip for now","تخطّ الحين");okBtn();if(S.i==V.length-1)anim();flashAnim(root);clearInterval(S.cdT);if(root.querySelector(".fcd"))S.cdT=setInterval(()=>root.querySelectorAll(".fcd").forEach(e=>e.textContent=untilMidnight()),30000)};
+   $(".wlnk").textContent=ctx.preview?T("Close","أغلق"):S.i==V.length-1?T("Open my wallet","افتح محفظتي"):T("Skip","تخطّ");okBtn();if(S.i==V.length-1)anim();flashAnim(root);clearInterval(S.cdT);if(root.querySelector(".fcd"))S.cdT=setInterval(()=>root.querySelectorAll(".fcd").forEach(e=>e.textContent=untilMidnight()),30000)};
   if(!dir){fill();return}
   const tw=$(".tw");tw.classList.add("out");stage.classList.add("out");setTimeout(()=>{fill();$(".body").scrollTop=0;stage.classList.remove("out");stage.classList.add("in");if(dir<0){stage.style.transform=getComputedStyle(stage).transform}
    requestAnimationFrame(()=>requestAnimationFrame(()=>{stage.classList.remove("in");stage.style.transform="";tw.classList.remove("out")}))},200)}
@@ -334,7 +334,7 @@ function setup(ctx){
  async function finish(how){if(busy)return;busy=true;const F=fit();
   const ans={knew:S.knew,salary:+S.salary||0,payday:S.payday,bills:billsToSave(S.bills),goals:F.gs.map(g=>({name:gName(g),target:+g.target,months:g.months,give:Math.round(g.give)})),
    flash:S.fAns=="yes"?S.flash:null,forsa:S.dAns?{name:(S.dAns=="new"?S.forsa.new.name:S.forsa.used.name)||S.forsa.name,kind:S.dAns}:null};
-  if(!ctx.preview&&ctx.save&&how!="skip"){$(".cta").textContent=T("Setting up your wallet…","جاري تجهيز محفظتك…");try{await ctx.save(ans)}catch(e){busy=false;$(".cta").textContent=T("Couldn't save. Try again","ما انحفظ. جرب مرة ثانية");return}}
+  if(!ctx.preview&&ctx.save&&how!="skip"){$(".cta").textContent=T("Setting up…","جاري الإعداد…");try{await ctx.save(ans)}catch(e){busy=false;$(".cta").textContent=T("Couldn't save. Try again","ما انحفظ. جرب مرة ثانية");return}}
   if(!ctx.preview&&how=="skip"&&ctx.skip)try{await ctx.skip()}catch(e){}
   root.classList.remove("on");setTimeout(()=>{root.remove();ctx.done&&ctx.done(how,ans)},260)}
  root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -376,19 +376,19 @@ function tour(ctx){
  const row=(ic,n,sub,v,nw)=>`<div class="xr${nw?" nw":""}"><span class="ic">${PH(ic)}</span><div><b>${n}<i class="xa">${T("Auto","تلقائي")}</i></b><small>${sub}</small></div><b>${M(v)}</b></div>`;
  const bar=(n,v,w,g)=>`<div class="xb"><span>${n}</span><i><u style="--w:${w}%;background:${g?GR:"#94A3B8"}"></u></i><b${g?` style="color:${GR}"`:""}>${M(v)}</b></div>`;
  const V=[
-  {kk:T("1 of 4 · Expenses","1 من 4 · المصاريف"),h:T("Bank messages add themselves","رسائل البنك تنضاف لحالها"),ld:T("No typing. Every card purchase is logged.","بدون كتابة. كل شراء بالبطاقة ينسجّل."),
+  {kk:T("1 of 4 · Expenses","1 من 4 · المصاريف"),h:T("Bank messages add themselves","رسائل البنك تنضاف لحالها"),ld:T("Every card purchase, no typing.","كل شراء بالبطاقة، بدون كتابة."),
    html:()=>`<div class="xsms"><span>${PH("receipt")}</span><p><b>${T("Bank","البنك")}</b>${T("Purchase SAR 45.00 at Panda","شراء 45.00 ريال من بنده")}</p></div>
-   <div class="x3">${[T("SMS arrives","توصل الرسالة"),T("Shortcut sends it","الاختصار يرسلها"),T("Expense added","ينضاف المصروف")].map((s,i)=>`<div><em>${i+1}</em>${s}</div>`).join("")}</div>
-   <div class="cd">${row("basket",T("Panda","بنده"),T("Groceries · from bank SMS","بقالة · من رسالة البنك"),45,1)}${row("coffee",T("Coffee shop","مقهى"),T("Coffee · from bank SMS","قهوة · من رسالة البنك"),18)}</div>`},
-  {kk:T("2 of 4 · Store","2 من 4 · المتجر"),h:T("Shoppers' bills show the lowest prices","فواتير الناس تكشف أقل الأسعار"),ld:T("Everyone adds bills. Everyone saves.","الكل يضيف فواتيره، والكل يوفّر."),
+   <div class="x3">${[T("Message arrives","توصل الرسالة"),T("Shortcut sends it","الاختصار يرسلها"),T("Expense added","ينضاف المصروف")].map((s,i)=>`<div><em>${i+1}</em>${s}</div>`).join("")}</div>
+   <div class="cd">${row("basket",T("Panda","بنده"),T("Groceries · bank message","بقالة · رسالة البنك"),45,1)}${row("coffee",T("Coffee shop","مقهى"),T("Coffee · bank message","قهوة · رسالة البنك"),18)}</div>`},
+  {kk:T("2 of 4 · Store","2 من 4 · المتجر"),h:T("Bills reveal lowest prices","الفواتير تكشف أقل الأسعار"),ld:T("Everyone adds. Everyone saves.","الكل يضيف، والكل يوفّر."),
    html:()=>`${ex}<div class="xq l">${T("I paid","دفعت")} ${M(40)} ${T("for Fairy 3L","على فيري 3 لتر")}</div><div class="xq r">${T("Same item:","نفس الغرض:")} ${M(20)} ${T("at Lulu","في لولو")}</div>
-   <div class="cd xc">${bar(T("Lulu","لولو"),20,50,1)}${bar(T("Panda","بنده"),29,72)}${bar(T("Danube","الدانوب"),40,100)}<div class="xt">${PH("users")} ${T("Add your bills to keep prices fresh. Shared with no name. Turn off in Settings.","أضف فواتيرك عشان تبقى الأسعار محدّثة. تنشارك بدون اسم، وتقدر توقفها من الإعدادات.")}</div></div>`},
+   <div class="cd xc">${bar(T("Lulu","لولو"),20,50,1)}${bar(T("Panda","بنده"),29,72)}${bar(T("Danube","الدانوب"),40,100)}<div class="xt">${PH("users")} ${T("Bills keep prices fresh. Shared with no name. Turn off in Settings.","الفواتير تُبقي الأسعار محدّثة. تُشارك بدون اسم. أوقفها من الإعدادات.")}</div></div>`},
   // Beshr 2026-11-25: show how easy adding a bill is (photo -> we read it -> prices saved)
-  {kk:T("3 of 4 · Add a bill","3 من 4 · أضف فاتورة"),h:T("Snap a bill, done","صوّر الفاتورة، وخلاص"),ld:T("Tap Add bill, take a photo. We read every item and price.","اضغط أضف فاتورة وصوّرها. نقرأ كل غرض وسعره."),
+  {kk:T("3 of 4 · Add bill","3 من 4 · أضف فاتورة"),h:T("Snap a bill, done","صوّر الفاتورة، وخلاص"),ld:T("Tap Add bill.","اضغط أضف فاتورة."),
    html:()=>`${ex}<div class="xsms"><span>${PH("camera")}</span><p><b>${T("Bill photo","صورة الفاتورة")}</b>${T("Lulu · 3 items","لولو · 3 أغراض")}</p></div>
    <div class="x3">${[T("Take a photo","صوّر"),T("We read it","نقرأها"),T("Prices saved","تنحفظ الأسعار")].map((s,i)=>`<div><em>${i+1}</em>${s}</div>`).join("")}</div>
    <div class="cd">${[["basket",T("Rice 5kg","رز 5 كيلو"),39],["basket",T("Fairy 3L","فيري 3 لتر"),20],["coffee",T("Nescafé Gold","نسكافيه قولد"),21]].map(([ic,n,v])=>`<div class="xr nw"><span class="ic">${PH(ic)}</span><div><b>${n}</b><small>${T("Lulu · saved","لولو · انحفظ")}</small></div><b>${M(v)}</b></div>`).join("")}</div>`},
-  {kk:T("4 of 4 · Forsa","4 من 4 · فرصة"),h:T("One search checks every store","بحث واحد يفحص كل المتاجر"),ld:T("Buy smart, or flip it for profit.","اشترِ بذكاء، أو اقلبها بربح."),
+  {kk:T("4 of 4 · Forsa","4 من 4 · فرصة"),h:T("One search checks every store","بحث واحد يفحص كل المتاجر"),ld:T("Buy smart or flip for profit.","اشترِ بذكاء أو اقلبها بربح."),
    html:()=>`${ex}<div class="xs">${PH("magnifying-glass")}<span class="xty" data-t="${T("iPhone 15 Pro","آيفون 15 برو")}"></span></div>
    <div class="xsrc">${(AR?["حراج","أمازون","نون","إكسترا","جرير","السوق المفتوح"]:["Haraj","Amazon","Noon","Extra","Jarir","OpenSooq"]).map(s=>`<span>${s}</span>`).join("")}</div>
    <div class="cd xd"><div class="xdr"><b>${T("iPhone 15 Pro 256GB","آيفون 15 برو 256")}</b><span class="xpc">▼ 22%</span></div><div class="xdr"><b class="xbig">${M(2650)}</b><s>${M(3400)}</s></div>
@@ -403,7 +403,7 @@ function tour(ctx){
   if(i==3){const el=st.querySelector(".xty"),tx=el.dataset.t;for(let k=1;k<=tx.length;k++)later(()=>el.textContent=tx.slice(0,k),200+k*45);const t0=300+tx.length*45;
    st.querySelectorAll(".xsrc span").forEach((s,k)=>later(()=>s.classList.add("on"),t0+k*150));later(()=>st.querySelector(".xd").classList.add("on"),t0+1000)}};
  const paint=dir=>{const v=V[i];$(".seg").querySelectorAll("i").forEach((s,k)=>s.classList.toggle("on",k<=i));$(".bk").hidden=i==0;
-  const fill=()=>{$(".kk").textContent=v.kk;$("h1").textContent=v.h;$(".ld").textContent=v.ld;$(".stage").innerHTML=v.html();$(".cta").textContent=i<V.length-1?T("Next","التالي"):ctx&&ctx.done?T("Set up bank messages","جهّز رسائل البنك"):T("Done","تم");$(".wlnk").style.visibility=i<V.length-1?"":"hidden";play()};
+  const fill=()=>{$(".kk").textContent=v.kk;$("h1").textContent=v.h;$(".ld").textContent=v.ld;$(".stage").innerHTML=v.html();$(".cta").textContent=i<V.length-1?T("Next","التالي"):ctx&&ctx.done?T("Connect bank messages","اربط رسائل البنك"):T("Done","تم");$(".wlnk").style.visibility=i<V.length-1?"":"hidden";play()};
   if(!dir)return fill();const tw=$(".tw"),st=$(".stage");tw.classList.add("out");st.classList.add("out");setTimeout(()=>{fill();st.classList.remove("out");tw.classList.remove("out")},200)};
  const end=()=>{tm.forEach(clearTimeout);window._tourEnd&&window._tourEnd();root.classList.remove("on");setTimeout(()=>{root.remove();ctx&&ctx.done&&ctx.done()},260)};
  root.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
@@ -419,28 +419,28 @@ function guide(ctx){
  ctx=ctx||{};css();AR=ctx.lang=="ar";const AND=/Android/i.test(navigator.userAgent),L=AR?"ar":"en";
  let key="";const getK=()=>Promise.resolve(ctx.getKey?ctx.getKey():"").then(k=>key=k||"").catch(()=>"");getK();
  const body=k=>JSON.stringify({k,msg:"[sms_message]"});
- const steps=AND?[T("Tap <b>Copy URL</b> below, install <b>MacroDroid</b> and open it.","اضغط <b>نسخ الرابط</b> تحت، نزّل <b>MacroDroid</b> وافتحه."),
+ const steps=AND?[T("Tap <b>Copy URL</b>. Install and open <b>MacroDroid</b>.","اضغط <b>نسخ الرابط</b>. نزّل <b>MacroDroid</b> وافتحه."),
    T("<b>Add Macro</b>. Trigger: <b>SMS Received</b> from your bank.","<b>إضافة ماكرو</b>. المُشغِّل: <b>SMS واردة</b> من بنكك."),
-   T("Action: <b>HTTP Request</b>, method POST. Paste the URL.","الإجراء: <b>HTTP Request</b>، الطريقة POST. الصق الرابط."),
-   T("Come back, tap <b>Copy Body</b>, paste it in Body (JSON). OK.","ارجع، اضغط <b>نسخ المحتوى</b>، والصقه في المحتوى (JSON). موافق."),
+   T("Action: <b>HTTP Request</b>, POST. Paste URL.","الإجراء: <b>HTTP Request</b>، POST. الصق الرابط."),
+   T("Back here, tap <b>Copy Body</b>, paste in Body (JSON). OK.","ارجع، اضغط <b>نسخ المحتوى</b>، والصقه في المحتوى (JSON). موافق."),
    T("Name it <b>Wallet bank messages</b> and Save.","سمّه <b>رسائل البنك للمحفظة</b> واحفظ.")]
-  :[T("Tap <b>Add the Shortcut</b> below. Your key is copied.","اضغط <b>أضف الاختصار</b> تحت. ينسخ مفتاحك."),
+  :[T("Tap <b>Add Shortcut</b>. Key copies.","اضغط <b>أضف الاختصار</b>. المفتاح ينسخ."),
    T("<b>Set Up Shortcut</b>, paste your key, <b>Add Shortcut</b>.","<b>إعداد الاختصار</b>، الصق المفتاح، <b>إضافة اختصار</b>."),
    T("Shortcuts app: <b>Automation</b>, <b>New Automation</b>, <b>Message</b>.","تطبيق الاختصارات: <b>أتمتة</b>، <b>أتمتة جديدة</b>، <b>رسالة</b>."),
    T("Message Contains: <b>SAR</b>. Pick <b>Run Immediately</b>. Next.","الرسالة تحتوي على: <b>SAR</b>. اختر <b>التشغيل فورًا</b>. التالي."),
    T("Pick <b>Wallet bank messages</b>, then <b>Done</b>.","اختر <b>رسائل البنك للمحفظة</b>، ثم <b>تم</b>.")];
  const btns=AND?`<button class="gb" data-a="url">${T("1 · Copy URL","1 · نسخ الرابط")}</button><button class="gb l" data-a="body">${T("2 · Copy Body","2 · نسخ المحتوى")}</button>`
-  :`<button class="gb" data-a="add">${PH("plus-circle")}${T("Add the Shortcut","أضف الاختصار")}</button>`;
+  :`<button class="gb" data-a="add">${PH("plus-circle")}${T("Add Shortcut","أضف الاختصار")}</button>`;
  const w=document.createElement("div");w.className="wgd";w.dir=AR?"rtl":"ltr";w.setAttribute("role","dialog");w.setAttribute("aria-modal","true");
- w.innerHTML=`<div class="wgh"><b>${T("Connect bank messages","ربط رسائل البنك")}</b><button aria-label="${T("Close","إغلاق")}">${PH("x")}</button></div><div class="gs">
-  <div class="gi">${T("Your bank purchase messages <b>add themselves</b>. Codes (OTP) are never saved. About 1 minute, once.","رسائل مشترياتك من البنك <b>تنضاف لحالها</b>. الرموز (OTP) ما تنحفظ أبداً. دقيقة وحدة، مرة وحدة بس.")}</div>
-  <div class="gst"><i></i><span>${T("Waiting for your first bank message…","ننتظر أول رسالة من البنك…")}</span></div>
+ w.innerHTML=`<div class="wgh"><b>${T("Connect bank messages","اربط رسائل البنك")}</b><button aria-label="${T("Close","أغلق")}">${PH("x")}</button></div><div class="gs">
+  <div class="gi">${T("Bank messages <b>add themselves</b>. Codes (OTP) never saved. 1 minute, once.","رسائل البنك <b>تنضاف تلقائياً</b>. الرموز (OTP) لا تُحفظ أبداً. دقيقة واحدة، مرة واحدة.")}</div>
+  <div class="gst"><i></i><span>${T("Waiting for first bank message…","بانتظار أول رسالة بنك…")}</span></div>
   ${btns}
   <div class="gprog" aria-hidden="true">${[1,2,3,4,5,6].map(()=>"<i></i>").join("")}</div><ol class="gsteps">${steps.map((x,i)=>`<li data-n="${i+1}" role="checkbox" aria-checked="false" tabindex="0"><em>${i+1}</em><span>${x}</span></li>`).join("")}<li class="g6" data-n="6"><em>6</em><span><b class="g6t"></b><small class="g6s"></small></span></li></ol>
   <div class="st"><div class="gr"><button class="gb l s" data-a="test">${T("Send a test","أرسل تجربة")}</button><button class="gb l s" data-a="new">${T("New key","مفتاح جديد")}</button></div><div class="gout"></div></div>
-  <div class="gvt">${T("Watch it done","شاهد الطريقة")}</div>
+  <div class="gvt">${T("Watch how","شاهد الطريقة")}</div>
   <video class="vid" src="new/media/sms-${AND?"android":"ios"}-${L}.mp4?v=2" autoplay muted loop playsinline preload="auto" aria-label="${T("How-to video","فيديو الطريقة")}"></video>
-  <div class="done">${T("Your phone may look a little different.","جوالك ممكن يختلف شوي.")}</div></div>`;
+  <div class="done">${T("Your screen may differ.","قد تختلف شاشتك قليلاً.")}</div></div>`;
  if(ctx.first)w.insertAdjacentHTML("beforeend",`<div class="gft"><button class="gl">${T("Later","بعدين")}</button><span class="gc"></span><button class="gn">${T("Done","تم")}</button></div>`);
  document.body.appendChild(w);requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add("on")));
  // v218: numbered steps you tick (kept on this phone), a live check that flips from "waiting" to "connected" when a real bank message arrives, and a test button
@@ -450,10 +450,10 @@ function guide(ctx){
  const render=()=>{const S=WL.setupSteps({os:AND?"android":"ios",done:ticked,connected:!!lastT,test:tst});
   w.querySelectorAll(".gsteps li").forEach((li,k)=>{const st=S.steps[k].state;li.classList.toggle("done",st=="done");li.classList.toggle("current",st=="current");if(k<5){li.setAttribute("aria-checked",st=="done");li.querySelector("em").textContent=st=="done"?"✓":k+1}else li.querySelector("em").textContent=st=="done"?"✓":6});
   const cur=S.steps.find(x=>x.state=="current"),g6=w.querySelector(".g6t"),g6s=w.querySelector(".g6s");
-  const live=S.phase=="connected"?T("Connected ✓ Last bank message ","متصل ✓ آخر رسالة بنك ")+ago(Date.now()-lastT):S.phase=="waiting"?T("Waiting for your first bank message…","ننتظر أول رسالة من البنك…"):T(`Step ${cur?cur.n:5} of 5`,`الخطوة ${cur?cur.n:5} من 5`);
+  const live=S.phase=="connected"?T("Connected ✓ Last bank message ","متصل ✓ آخر رسالة بنك ")+ago(Date.now()-lastT):S.phase=="waiting"?T("Waiting for first bank message…","بانتظار أول رسالة بنك…"):T(`Step ${cur?cur.n:5} of 5`,`الخطوة ${cur?cur.n:5} من 5`);
   gst.classList.toggle("ok",S.phase=="connected");gst.querySelector("span").textContent=live;
-  g6.textContent=S.phase=="connected"?T("Connected ✓","متصل ✓"):T("Waiting for your first bank message…","ننتظر أول رسالة من البنك…");
-  g6s.textContent=S.phase=="connected"?"":S.test=="ok"?T("The test went through. Now buy something small, or wait for your next bank message.","التجربة وصلت. الحين اشتر شي بسيط، أو انتظر رسالتك الجاية من البنك."):T("It turns green here by itself. Or tap Send a test below.","بيتحول أخضر هنا لحاله. أو اضغط أرسل تجربة تحت.");
+  g6.textContent=S.phase=="connected"?T("Connected ✓","متصل ✓"):T("Waiting for first bank message…","بانتظار أول رسالة بنك…");
+  g6s.textContent=S.phase=="connected"?"":S.test=="ok"?T("Test sent. Next: buy something small or wait for a bank message.","وصلت التجربة. الآن اشترِ شيئاً بسيطاً أو انتظر رسالة بنك."):T("Turns green here on its own. Or tap Send a test.","يتحول أخضر هنا تلقائياً. أو اضغط أرسل تجربة.");
   w.querySelectorAll(".gprog i").forEach((i,k)=>i.classList.toggle("on",S.steps[k].state=="done"));w.querySelector(".gprog").classList.toggle("ok",S.phase=="connected")};
  const check=async()=>{if(!ctx.lastSms||!w.isConnected)return;const t=await Promise.resolve(ctx.lastSms()).catch(()=>0);if(t){lastT=t;render()}else poll=setTimeout(check,4000)};render();check();
  w.querySelector(".gsteps").addEventListener("click",e=>{const li=e.target.closest("li[data-n]");if(!li||li.classList.contains("g6"))return;const n=+li.dataset.n;tick(n,!ticked.includes(n))});
@@ -465,16 +465,16 @@ function guide(ctx){
  const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(e){return false}};
  w.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
   if(a=="test"){tst="sending";render();say(T("Sending…","أرسل…"));if(!key)await getK();const r=key&&ctx.test?await ctx.test(key).catch(()=>""):"";const good=String(r).startsWith("Logged");tst=good?"ok":"fail";render();
-   return say(good?T("It works. The test cost was saved and removed again.","شغّال. انحفظ مصروف التجربة وانحذف."):T("Not working yet. Ask for help in the app chat.","ما اشتغل للحين. اطلب مساعدة."),good)}
-  if(a=="new"){if(!ctx.newKey)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=T("Sure? Tap again","متأكد؟ اضغط مرة ثانية");return say(T("The old key and Shortcut will stop working.","المفتاح والاختصار القديم بيوقفون."))}delete b.dataset.sure;b.textContent=T("New key","مفتاح جديد");const k=await Promise.resolve(ctx.newKey()).catch(()=>"");if(!k)return say(T("Couldn't make a new key.","ما قدرت أسوي مفتاح جديد."));key=k;
-   return say(T("New key made. The old one stopped working. Set up the Shortcut again.","انسوى مفتاح جديد. القديم وقف. جهّز الاختصار مرة ثانية."),1)}
-  if(!key){say(T("One moment…","لحظة…"));await getK();if(!key)return say(T("Your key isn't ready. Try again in a minute.","مفتاحك مو جاهز. جرّب بعد دقيقة."))}
-  if(a=="url"){const c=await copy(ctx.smsUrl||"");c&&tick(1);return say(c?T("URL copied. Paste it in MacroDroid.","انتسخ الرابط. الصقه في MacroDroid."):ctx.smsUrl)}
-  if(a=="body"){const c=await copy(body(key));c&&tick(4);return say(c?T("Body copied. Paste it in MacroDroid.","انتسخ المحتوى. الصقه في MacroDroid."):body(key))}
+   return say(good?T("Works. The test expense was saved, then removed.","شغّال. انحفظ مصروف التجربة ثم انحذف."):T("Not working yet. Ask for help.","ما اشتغل للحين. اطلب مساعدة."),good)}
+  if(a=="new"){if(!ctx.newKey)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=T("Sure? Tap again","متأكد؟ اضغط مرة ثانية");return say(T("Old key and Shortcut stop working.","المفتاح والاختصار القديمان يتوقفان."))}delete b.dataset.sure;b.textContent=T("New key","مفتاح جديد");const k=await Promise.resolve(ctx.newKey()).catch(()=>"");if(!k)return say(T("Couldn't make a key. Try again.","ما قدرت أسوي مفتاح. أعد المحاولة."));key=k;
+   return say(T("New key made. Old key stopped. Set up the Shortcut again.","تم إنشاء مفتاح جديد، والقديم توقف. جهّز الاختصار مرة ثانية."),1)}
+  if(!key){say(T("One moment…","لحظة…"));await getK();if(!key)return say(T("Key not ready. Retry in 1 min.","المفتاح غير جاهز. أعد المحاولة بعد دقيقة."))}
+  if(a=="url"){const c=await copy(ctx.smsUrl||"");c&&tick(1);return say(c?T("URL copied. Paste in MacroDroid.","انتسخ الرابط. الصقه في MacroDroid."):ctx.smsUrl)}
+  if(a=="body"){const c=await copy(body(key));c&&tick(4);return say(c?T("Body copied. Paste in MacroDroid.","انتسخ المحتوى. الصقه في MacroDroid."):body(key))}
   // iPhone: copy the key on this tap only, then open the shared Shortcut at once (Security lead 2026-11-25)
   const ok=await copy(key);window.track&&window.track("shortcut_add","guide",ok?"copied":"nocopy");
   if(!ok)return say(T("Couldn't copy. Your key: ","ما انتسخ. مفتاحك: ")+key);
-  tick(1);say(T("Key copied. Paste it now in the Shortcut.","انتسخ المفتاح. الصقه الحين في الاختصار."),1);
+  tick(1);say(T("Key copied. Paste in the Shortcut.","انتسخ المفتاح. الصقه في الاختصار."),1);
   if(ctx.shortcut)setTimeout(()=>{location.href=ctx.shortcut},250)});
  return {close,el:w};
 }
