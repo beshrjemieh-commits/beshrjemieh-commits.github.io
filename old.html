@@ -10,7 +10,7 @@
   setTimeout(function(){ if(window.__dbReady) return; var el=document.getElementById("status"); if(!el) return;
     el.className="status err"; el.style.cursor="pointer"; el.onclick=function(){ location.reload(); };
     el.textContent="Stuck at: "+window.__stage+(window.__pend&&Object.keys(window.__pend).length?" ("+Object.keys(window.__pend).join(",")+")":"")+(window.__errs.length?" · "+window.__errs.slice(0,2).join(" | "):"")+" · v13 · tap to retry"; }, 14000);
-})();</script><script src="vendor/supabase-2.118.0.js"></script><script src="icons.js"></script><script src="riyal.js"></script><script src="motion.js"></script><script src="extras.js"></script><script src="shim.js"></script><script src="i18n.js"></script><script>/* setup + tutorial load only when needed, so the app opens lighter (Beshr 2026-11-22) */(function(){var got={};function L(f,cb){if(got[f]){if(got[f]===1){cb&&cb();}else{got[f].push(cb);}return;}got[f]=[cb];var e=document.createElement("script");e.src=f;e.onload=function(){var q=got[f];got[f]=1;q.forEach(function(c){c&&c();});};document.head.appendChild(e);}
+})();</script><script src="vendor/supabase-2.118.0.js"></script><script src="icons.js"></script><script src="riyal.js"></script><script src="motion.js"></script><script src="extras.js"></script><script src="safe.js?v=217"></script><script src="shim.js?v=217"></script><script src="i18n.js"></script><script>/* setup + tutorial load only when needed, so the app opens lighter (Beshr 2026-11-22) */(function(){var got={};function L(f,cb){if(got[f]){if(got[f]===1){cb&&cb();}else{got[f].push(cb);}return;}got[f]=[cb];var e=document.createElement("script");e.src=f;e.onload=function(){var q=got[f];got[f]=1;q.forEach(function(c){c&&c();});};document.head.appendChild(e);}
 var st=window.showTour=function(){L("tour.js",function(){if(window.showTour!==st)window.showTour();});};
 var ss=window.showSetupTour=function(){L("setup.js",function(){if(window.showSetupTour!==ss)window.showSetupTour();});};
 var need=/[?&]setup\b/.test(location.search);function later(){L("setup.js");}
@@ -1008,7 +1008,9 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) refresh
 setInterval(refreshToday, 60000);
 
 function monthLabel(m){ const [y,mo]=m.split("-").map(Number); return new Date(y,mo-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"}); }
-function shiftMonth(d){ const [y,mo]=viewMonth.split("-").map(Number); const t=new Date(y,mo-1+d,1); viewMonth=`${t.getFullYear()}-${pad(t.getMonth()+1)}`; renderMonth(); }
+function shiftMonth(d){ const [y,mo]=viewMonth.split("-").map(Number); const t=new Date(y,mo-1+d,1); viewMonth=`${t.getFullYear()}-${pad(t.getMonth()+1)}`; renderMonth(); needOlder(viewMonth); }
+/* v217: only the last 12 months load at first; going back past that loads the older rows (they arrive through the same snapshot, so every screen updates) */
+function needOlder(ym){ const f=window.walletPartial&&walletPartial("expenses"); if(f && ym<f.slice(0,7)) Promise.all([walletLoadOlder("expenses"),walletLoadOlder("income")]).catch(e=>walletLog("older rows",e)); }
 document.getElementById("prevM").addEventListener("click",()=>shiftMonth(-1));
 document.getElementById("nextM").addEventListener("click",()=>shiftMonth(1));
 
@@ -1059,7 +1061,7 @@ function renderMonth(){
     const dt=new Date(day+"T12:00:00"), dayTotal=byDay[day].reduce((a,e)=>a+e.amount,0);
     const open = dayToggled.has(day) ? day!==ymd(new Date()) : day===ymd(new Date());
     return `<div class="day${open?"":" shut"}"><div class="dayhead" data-day="${esc(day)}" role="button" tabindex="0" aria-expanded="${open}"><span class="dd"><b>${esc(dt.toLocaleDateString("en-GB",{day:"numeric"}))}</b><i>${esc(dt.toLocaleDateString("en-GB",{weekday:"short"}))}</i></span><span class="dm"><span class="dl"><span>${byDay[day].length} item${byDay[day].length===1?"":"s"}${day===ymd(new Date())?" · Today":""}</span><span class="num">${fmt(dayTotal)} SAR</span></span><span class="dbar">${(()=>{ const c={}; byDay[day].forEach(e=>{ c[e.cat]=(c[e.cat]||0)+e.amount; }); return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<i title="${esc((BY[k]||BY.flex).s)}" style="flex:${v};background:${(BY[k]||BY.flex).c}"></i>`).join(""); })()}</span></span><span class="dc">${open?"▾":"▸"}</span></div>`+
-      byDay[day].map(e=>`<div class="entry"><span class="dot" style="background:${(BY[e.cat]||BY.flex).c}"></span><span class="what">${esc((BY[e.cat]||BY.flex).s)}${e.note?`<small>${esc(e.note)}</small>`:""}</span><span class="num">${e.amount.toLocaleString("en-US",{maximumFractionDigits:2})}</span><button class="del" type="button" data-id="${esc(e.id)}" aria-label="Delete this entry">Delete</button></div>`).join("")+`</div>`;
+      byDay[day].map(e=>html`<div class="entry"><span class="dot" style="background:${(BY[e.cat]||BY.flex).c}"></span><span class="what">${(BY[e.cat]||BY.flex).s}${e.note?html`<small>${e.note}</small>`:""}</span><span class="num">${e.amount.toLocaleString("en-US",{maximumFractionDigits:2})}</span><button class="del" type="button" data-id="${e.id}" aria-label="Delete this entry">Delete</button></div>`).join("")+`</div>`;
   };
   const top = daysSorted.filter(d=>d>=tdy), rest = daysSorted.filter(d=>d<tdy);
   const restTotal = rest.reduce((a,d)=>a+byDay[d].reduce((x,e)=>x+e.amount,0),0), cur = tdy.startsWith(viewMonth);
@@ -1238,11 +1240,11 @@ document.getElementById("smsQuick").addEventListener("click", async ()=>{
 function renderSms(){
   const out=document.getElementById("smsOut"), list=document.getElementById("smsList");
   out.hidden = !smsItems.length;
-  list.innerHTML = smsItems.map((it,i)=>`<div class="smsrow">
+  list.innerHTML = smsItems.map((it,i)=>html`<div class="smsrow">
     <input type="checkbox" id="smsOn${i}" data-i="${i}" ${it.on?"checked":""} aria-label="Include this payment">
-    <label class="meta" for="smsOn${i}"><span class="num">${it.amount.toLocaleString("en-US",{maximumFractionDigits:2})} SAR</span><small>${esc(it.merchant||"Shop not found in message")}</small></label>
+    <label class="meta" for="smsOn${i}"><span class="num">${it.amount.toLocaleString("en-US",{maximumFractionDigits:2})} SAR</span><small>${it.merchant||"Shop not found in message"}</small></label>
     <span></span>
-    <span class="ctl"><select id="smsCat${i}" data-i="${i}" aria-label="Category">${LOG_CATS.map(k=>`<option value="${k}" ${k===it.cat?"selected":""}>${esc(BY[k].s)}</option>`).join("")}</select>
+    <span class="ctl"><select id="smsCat${i}" data-i="${i}" aria-label="Category">${LOG_CATS.map(k=>html`<option value="${k}" ${k===it.cat?"selected":""}>${BY[k].s}</option>`)}</select>
     <input type="date" id="smsDate${i}" data-i="${i}" value="${it.date}" aria-label="Date"></span>
   </div>`).join("");
 }
@@ -1258,7 +1260,7 @@ document.getElementById("smsAdd").addEventListener("click", async ()=>{
   const chosen = smsItems.filter(x=>x.on); if(!chosen.length){ st.textContent="Nothing selected."; return; }
   const btn=document.getElementById("smsAdd"); btn.disabled=true; let ok=0;
   for(const it of chosen){
-    try{ await db.collection("expenses").add({date:it.date||ymd(new Date()), amount:Math.round(it.amount*100)/100, cat:it.cat, note:(it.merchant||"Bank SMS").slice(0,120), createdAt:Date.now()}); ok++; }catch(e){}
+    try{ await db.collection("expenses").add({date:it.date||ymd(new Date()), amount:Math.round(it.amount*100)/100, cat:it.cat, note:(it.merchant||"Bank SMS").slice(0,120), createdAt:Date.now()}); ok++; }catch(e){walletLog("save",e)}
   }
   btn.disabled=false;
   st.className = ok===chosen.length ? "status" : "status err";
@@ -1335,7 +1337,7 @@ function renderDebts(){
 }
 document.getElementById("debtList").addEventListener("click", async ev=>{
   const rn=ev.target.closest("[data-dren]"), rm=ev.target.closest("[data-drm]");
-  if(rn&&db){ const v=document.querySelector(`[data-dname="${rn.dataset.dren}"]`).value.trim(); if(v) try{ await db.doc("debts/"+rn.dataset.dren).update({name:v.slice(0,60)}); }catch(e){} return; }
+  if(rn&&db){ const v=document.querySelector(`[data-dname="${rn.dataset.dren}"]`).value.trim(); if(v) try{ await db.doc("debts/"+rn.dataset.dren).update({name:v.slice(0,60)}); }catch(e){walletLog("save",e)} return; }
   if(rm&&db){ try{ await deleteWithUndo("debts/"+rm.dataset.drm, "Debt deleted"); }catch(e){} return; }
   const b=ev.target.closest("[data-pay]"); if(!b||!db) return;
   const id=b.dataset.pay, d=debts.find(x=>x.id===id), inp=document.getElementById("pay-"+id);
@@ -1413,7 +1415,7 @@ document.addEventListener("click",e=>{ if(!document.body.classList.contains("edi
 },true);
 document.getElementById("editMode").addEventListener("click",()=>{ const on=!document.body.classList.contains("editing"); document.body.classList.toggle("editing",on); document.getElementById("editMode").setAttribute("aria-pressed",String(on)); document.getElementById("editMode").innerHTML=on?'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>':'<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.5 2.5 13.5l1-3.1z"/><path d="M9.5 4l2.5 2.5"/></svg>'; });
 document.getElementById("daAdd").addEventListener("click",async()=>{ const n=document.getElementById("daName").value.trim(), a=parseFloat(document.getElementById("daAmt").value); if(!n||!(a>0)||!db) return;
-  try{ await db.collection("debts").add({name:n.slice(0,60),total:a,paid:0,createdAt:Date.now()}); document.getElementById("daName").value=""; document.getElementById("daAmt").value=""; }catch(e){} });
+  try{ await db.collection("debts").add({name:n.slice(0,60),total:a,paid:0,createdAt:Date.now()}); document.getElementById("daName").value=""; document.getElementById("daAmt").value=""; }catch(e){walletLog("save",e)} });
 applyCards();
 
 /* ---------- global search ---------- */
@@ -1527,7 +1529,7 @@ setTimeout(function(){
   em.addEventListener("click",async()=>{ if(document.body.classList.contains("editing")){ deco(); return; }
     if(!draft) return; const d=draft; draft=null; d.names=Object.fromEntries(Object.entries(d.names).filter(([k,v])=>v&&v.n));
     try{ localStorage.setItem("w-cards",JSON.stringify(d)); }catch(e){}
-    try{ if(db) await db.doc("settings/cards").set(d); }catch(e){}
+    try{ if(db) await db.doc("settings/cards").set(d); }catch(e){walletLog("save",e)}
     try{ sessionStorage.setItem("w-cards-reload","1"); sessionStorage.setItem("w-keepY",String(Math.round(scrollY))); }catch(e){}
     location.reload(); });
   try{ const y=+sessionStorage.getItem("w-keepY"); if(y){ sessionStorage.removeItem("w-keepY"); [50,400,900].forEach(t=>setTimeout(()=>scrollTo(0,y),t)); } }catch(e){}
@@ -1550,7 +1552,7 @@ document.getElementById("ceAdd").addEventListener("click",()=>{ const n=document
   ceDraft.added.push({k:"c"+Date.now().toString(36),n,s:n,g,daily:g!=="Saving"&&g!=="Must pay"?true:g==="Must pay"}); document.getElementById("ceName").value=""; ceRender(); });
 document.getElementById("ceSave").addEventListener("click",async()=>{ ceDraft.names=Object.fromEntries(Object.entries(ceDraft.names).filter(([k,v])=>v&&v.n));
   try{ localStorage.setItem("w-cards",JSON.stringify(ceDraft)); }catch(e){}
-  try{ if(db) await db.doc("settings/cards").set(ceDraft); }catch(e){}
+  try{ if(db) await db.doc("settings/cards").set(ceDraft); }catch(e){walletLog("save",e)}
   try{ sessionStorage.setItem("w-cards-reload","1"); }catch(e){}
   location.reload(); });
 /* ---------- tabs ---------- */
@@ -1593,7 +1595,7 @@ async function unifyNames(){
   try{ const {data,error}=await sb.rpc("unify_names",{p_items:[...groups.entries()].map(([lk,recs])=>({lk,name:norm(recs[0].item)}))});
     if(error||!Array.isArray(data)) return;
     for(const r of data){ const recs=groups.get(r.lk)||[], name=norm(r.name); if(!name) continue;
-      for(const p of recs) if(norm(p.item)!==name||!p.locked){ try{ await db.doc("prices/"+p.id).update({item:name, locked:true}); }catch(e){} } }
+      for(const p of recs) if(norm(p.item)!==name||!p.locked){ try{ await db.doc("prices/"+p.id).update({item:name, locked:true}); }catch(e){walletLog("save",e)} } }
   }catch(e){} finally{ unifying=false; }
 }
 const _nf2 = new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}), money = n => _nf2.format(Number(n));
@@ -2098,9 +2100,9 @@ function renderBills(){
     const meta = [b.store, b.total?money(b.total)+" SAR":""].filter(Boolean).join(" · ");
     const state = b.added ? `${b.added} item${b.added===1?"":"s"} in price book` : "Items not added yet";
     return `<div class="bill">
-      ${isImg?`<a href="${esc(src)}" target="_blank" rel="noopener"><img class="thumb" src="${esc(src)}" alt="Bill photo"></a>`:`<a class="thumb" href="${esc(src)}" target="_blank" rel="noopener">PDF</a>`}
+      ${isImg?`<a href="${esc(html.url(src))}" target="_blank" rel="noopener"><img class="thumb" src="${esc(src)}" alt="Bill photo"></a>`:`<a class="thumb" href="${esc(html.url(src))}" target="_blank" rel="noopener">PDF</a>`}
       <div class="info"><b>${esc(meta || "Store not set")}</b><small>${esc(state)}</small><span class="storeset"><input type="text" list="pStoreList" data-bstore="${esc(b.id)}" value="${esc(b.store)}" placeholder="Store, e.g. Panda" aria-label="Store for this bill" maxlength="60"><button class="btn" type="button" data-bsave="${esc(b.id)}">Save store</button></span></div>
-      <div class="acts">${isImg&&canReadImages&&!(rv&&(rv.loading||rv.items))?`<button class="btn" type="button" data-read="${esc(b.id)}">${b.added?"Read again":"Read items"}</button>`:""}<a class="btn" href="${esc(src)}" target="_blank" rel="noopener" style="text-decoration:none">Open</a><button class="del" type="button" data-bdel="${esc(b.id)}">Delete</button></div>
+      <div class="acts">${isImg&&canReadImages&&!(rv&&(rv.loading||rv.items))?`<button class="btn" type="button" data-read="${esc(b.id)}">${b.added?"Read again":"Read items"}</button>`:""}<a class="btn" href="${esc(html.url(src))}" target="_blank" rel="noopener" style="text-decoration:none">Open</a><button class="del" type="button" data-bdel="${esc(b.id)}">Delete</button></div>
       ${review}
     </div>`;
   }).join("");
@@ -2120,7 +2122,7 @@ document.getElementById("billList").addEventListener("click", async e=>{
     t.disabled=true; t.textContent="Saving…"; let n=0;
     try{
       await db.doc("bills/"+id).update({store});
-      for(const p of prices.filter(x=>x.billId===id)){ try{ await db.doc("prices/"+p.id).update({store}); n++; }catch(e){} }
+      for(const p of prices.filter(x=>x.billId===id)){ try{ await db.doc("prices/"+p.id).update({store}); n++; }catch(e){walletLog("save",e)} }
       bStatus(`Store set to ${store} for this bill${n?` and its ${n} prices`:""}.`);
     }catch(e){ bStatus("Couldn't save the store. Try again.", true); t.disabled=false; t.textContent="Save store"; }
     return;
@@ -2135,8 +2137,8 @@ document.getElementById("billList").addEventListener("click", async e=>{
     let ok=0;
     let skipped = 0;
     const have = new Set(prices.map(p=>(keyOf(p)+"|"+p.price.toFixed(2)+"|"+norm(p.store)).toLowerCase()));
-    for(const it of chosen){ const dk=(keyOf(it)+"|"+(Math.round(it.price*100)/100).toFixed(2)+"|"+store).toLowerCase(); if(have.has(dk)){ skipped++; continue; } have.add(dk); try{ await db.collection("prices").add({item:norm(it.item).slice(0,80), price:Math.round(it.price*100)/100, store, size:norm(it.size).slice(0,40), date, billId:id, createdAt:Date.now()}); ok++; }catch(err){} }
-    try{ await db.doc("bills/"+id).update({store, date, total:rv.total||0, added:(b&&b.added||0)+ok}); }catch(err){}
+    for(const it of chosen){ const dk=(keyOf(it)+"|"+(Math.round(it.price*100)/100).toFixed(2)+"|"+store).toLowerCase(); if(have.has(dk)){ skipped++; continue; } have.add(dk); try{ await db.collection("prices").add({item:norm(it.item).slice(0,80), price:Math.round(it.price*100)/100, store, size:norm(it.size).slice(0,40), date, billId:id, createdAt:Date.now()}); ok++; }catch(err){walletLog("save",err)} }
+    try{ await db.doc("bills/"+id).update({store, date, total:rv.total||0, added:(b&&b.added||0)+ok}); }catch(err){walletLog("save",err)}
     delete reviews[id];
     bStatus(ok+skipped===chosen.length?`Added ${ok} prices from ${store||"this bill"}${skipped?` (skipped ${skipped} already in your price book)`:""}.`:`Added ${ok} of ${chosen.length}. Try the rest again.`, ok+skipped!==chosen.length);
     renderBills(); return;
@@ -2237,7 +2239,7 @@ function renderBalance(){
   document.getElementById("balNote").textContent = balStart ? `Counting from ${balStart.asOf} (cash ${sar(balStart.cash)}, bank ${sar(balStart.bank)}).` : "Set your starting point below so this matches your real money.";
   const box = document.getElementById("inList");
   const list = income.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
-  box.innerHTML = list.length ? list.map(x=>`<div class="entry"><span class="dot" style="background:var(--accent)"></span><span class="what">${esc((IN_TYPES.find(t=>t[0]===x.type)||[0,"Other"])[1])}${x.note?` <small>${esc(x.note)}</small>`:""}<small>${esc(x.date)}${afterStart(x)?"":" · before starting point"}</small></span><span class="num diff-down">+${sar(x.amount)}</span><button class="del" type="button" data-indel="${esc(x.id)}" aria-label="Delete">Delete</button></div>`).join("") : '<div class="empty">No money in yet.<br><button class="btn primary" type="button" onclick="document.getElementById(\'inAmt\').focus()">+ Add money in</button></div>';
+  box.innerHTML = list.length ? list.map(x=>html`<div class="entry"><span class="dot" style="background:var(--accent)"></span><span class="what">${(IN_TYPES.find(t=>t[0]===x.type)||[0,"Other"])[1]}${x.note?html` <small>${x.note}</small>`:""}<small>${x.date}${afterStart(x)?"":" · before starting point"}</small></span><span class="num diff-down">+${sar(x.amount)}</span><button class="del" type="button" data-indel="${x.id}" aria-label="Delete">Delete</button></div>`).join("") : '<div class="empty">No money in yet.<br><button class="btn primary" type="button" onclick="document.getElementById(\'inAmt\').focus()">+ Add money in</button></div>';
 }
 document.getElementById("inList").addEventListener("click", async e=>{
   const d=e.target.closest("[data-indel]"); if(!d||!db) return;
@@ -2283,6 +2285,7 @@ function connectBalance(){
 /* ---------- smoke-free streak ---------- */
 function renderStreak(){
   const sm = (typeof entries!=="undefined"?entries:[]).filter(e=>e.cat==="smoke");
+  if(!sm.length && window.walletPartial && walletPartial("expenses")) walletLoadOlder("expenses").catch(e=>walletLog("older rows",e)); // the last cigarette may be older than the window
   const el=document.getElementById("streakDays"), note=document.getElementById("streakNote");
   if(!sm.length){ el.textContent="–"; note.textContent="Log your cigarettes in Expenses and the streak starts from your last one."; return; }
   const last = sm.reduce((a,e)=>e.date>a?e.date:a,"");
@@ -2307,8 +2310,8 @@ function renderGoals(){
 }
 document.getElementById("goalList").addEventListener("click", async e=>{
   const card=e.target.closest("[data-g]"); if(!card||!db) return; const g=goals.find(x=>x.id===card.dataset.g); if(!g) return;
-  if(e.target.closest("[data-gren]")){ const n=card.querySelector("[data-gname]").value.trim(), t=parseFloat(card.querySelector("[data-gtarget]").value); const up={}; if(n) up.name=n.slice(0,60); if(t>0) up.target=t; try{ await db.doc("goals/"+g.id).update(up); }catch(err){} return; }
-  if(e.target.closest("[data-gadd]")){ const v=parseFloat(card.querySelector("[data-gamt]").value); if(!v) return; try{ await db.doc("goals/"+g.id).update({saved:Math.round((g.saved+v)*100)/100}); }catch(err){} }
+  if(e.target.closest("[data-gren]")){ const n=card.querySelector("[data-gname]").value.trim(), t=parseFloat(card.querySelector("[data-gtarget]").value); const up={}; if(n) up.name=n.slice(0,60); if(t>0) up.target=t; try{ await db.doc("goals/"+g.id).update(up); }catch(err){walletLog("save",err)} return; }
+  if(e.target.closest("[data-gadd]")){ const v=parseFloat(card.querySelector("[data-gamt]").value); if(!v) return; try{ await db.doc("goals/"+g.id).update({saved:Math.round((g.saved+v)*100)/100}); }catch(err){walletLog("save",err)} }
   const d=e.target.closest("[data-gdel]"); if(d){ try{ await deleteWithUndo("goals/"+g.id, "Goal deleted"); }catch(err){} }
 });
 document.getElementById("goalForm").addEventListener("submit", async e=>{
@@ -2392,7 +2395,7 @@ function renderLinks(){
   if(FOOD_RE.test(raw)) shops.push(["Nearby on Maps","https://www.google.com/maps/search/"+e+"+near+me"]);
   else if(!t) shops=[["Noon","https://www.noon.com/saudi-en/search/?q="+e],["Amazon","https://www.amazon.sa/s?k="+e],["Haraj","https://haraj.com.sa/search/"+e],["OpenSooq","https://sa.opensooq.com/ar/find?term="+e]];
   box.hidden=false;
-  box.innerHTML=`<p class="sub" style="margin:6px 0 4px">${FOOD_RE.test(raw)?"Order now:":"Shop now:"}</p><div class="chips">${shops.map(([n,u])=>`<a class="chip" href="${esc(u)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(n)} ↗</a>`).join("")}</div>`;
+  box.innerHTML=`<p class="sub" style="margin:6px 0 4px">${FOOD_RE.test(raw)?"Order now:":"Shop now:"}</p><div class="chips">${shops.map(([n,u])=>`<a class="chip" href="${esc(html.url(u))}" target="_blank" rel="noopener" style="text-decoration:none">${esc(n)} ↗</a>`).join("")}</div>`;
 }
 /* Items other users paid less for than you did (live, from community_prices). */
 function communityDeals(){ if(!community.length||typeof prices==="undefined") return [];
@@ -2423,7 +2426,7 @@ function renderDeals(){
   box.innerHTML=list.map(d=>`<div class="deal${d.image?" pic":""}" data-d="${esc(d.id)}">
     ${d.image?`<img class="dimg${d.market?"":" logo"}" src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:""}<span class="t">${esc(d.title)}${d.paid?"":`<span class="conf ${esc(d.confidence)}">${esc(d.confidence)}</span>`}</span><span class="num">${d.price?(d.paid?money(d.price):fmt(d.price))+" SAR":""}</span>
     <small>${d.paid?`<span>${esc(d.community?`👥 Others paid this at ${d.source} (${d.people} ${d.people===1?"person":"people"})`:d.similar?`Similar at ${d.source}: ${d.found||"close match"}${d.foundPrice?` (${money(d.foundPrice)} SAR)`:""}`:"Found at "+d.source)}</span> · <span>${esc(`You paid ${money(d.paid)} SAR${d.paidStore?" at "+d.paidStore:""}`)}</span> · <b class="diff-down">${esc(`Save ${money(d.profit)} SAR (${d.pct}%)`)}</b>`:d.market?`Market ~${fmt(d.market)} SAR · <b class="diff-down">${d.pct}% below · +${fmt(d.profit)} SAR</b>`:`<b class="diff-down">${esc(d.offer||"Offer")}</b>${d.code?` · code <b>${esc(d.code)}</b>`:""}${d.ends?` · ends ${esc(d.ends)}`:""}`}${d.paid?"":" · "+esc(d.source)}${d.city?" · "+esc(d.city):""}${d.postedAt?" · posted "+esc(d.postedAt):""}${d.comps?` · ${d.comps} similar ads`:""}</small>
-    <span class="acts">${d.url?`<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener" style="text-decoration:none">${d.market?"Open ad":d.paid?"See price":"Open offer"}</a>`:""}${d.community?"":`<button class="btn" type="button" data-fsave>${d.status==="saved"?"★ Saved":"☆ Save"}</button><button class="del" type="button" data-fhide>Hide</button>`}</span>
+    <span class="acts">${d.url?`<a class="btn" href="${esc(html.url(d.url))}" target="_blank" rel="noopener" style="text-decoration:none">${d.market?"Open ad":d.paid?"See price":"Open offer"}</a>`:""}${d.community?"":`<button class="btn" type="button" data-fsave>${d.status==="saved"?"★ Saved":"☆ Save"}</button><button class="del" type="button" data-fhide>Hide</button>`}</span>
   </div>`).join("");
 }
 document.getElementById("fList").addEventListener("click", async e=>{
@@ -2470,7 +2473,7 @@ showSalary();
 document.getElementById("salV").addEventListener("click", async ()=>{
   const v=prompt("Your monthly salary (SAR)", String(INCOME)); const n=parseFloat(String(v||"").replace(/[^0-9.]/g,"")); if(!(n>0)) return;
   INCOME=n; showSalary(); update();
-  if(db){ try{ const pr=await db.doc("settings/profile").get(); await db.doc("settings/profile").set(Object.assign(pr.exists?pr.data():{}, {income:n})); }catch(e){} }
+  if(db){ try{ const pr=await db.doc("settings/profile").get(); await db.doc("settings/profile").set(Object.assign(pr.exists?pr.data():{}, {income:n})); }catch(e){walletLog("save",e)} }
 });
 /* ---------- connect to saved data ---------- */
 (async ()=>{
@@ -2602,7 +2605,7 @@ function ordinal(n){ n=Number(n)||0; const s=["th","st","nd","rd"], v=n%100; ret
   window.refreshSettings=fill;
   function open(){ fill(); sheet.hidden=false; requestAnimationFrame(()=>sheet.classList.add("on")); document.body.style.overflow="hidden"; }
   function close(){ sheet.classList.remove("on"); document.body.style.overflow=""; setTimeout(()=>{ sheet.hidden=true; },250); }
-  async function saveProfile(part){ if(!db) return; try{ const pr=await db.doc("settings/profile").get(); await db.doc("settings/profile").set(Object.assign(pr.exists?(pr.data()||{}):{}, part)); }catch(e){} }
+  async function saveProfile(part){ if(!db) return; try{ const pr=await db.doc("settings/profile").get(); await db.doc("settings/profile").set(Object.assign(pr.exists?(pr.data()||{}):{}, part)); }catch(e){walletLog("save",e)} }
   $("setBtn").onclick=open; $("setDone").onclick=close;
   sheet.addEventListener("click",e=>{ if(e.target===sheet) close(); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!sheet.hidden) close(); });

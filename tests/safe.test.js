@@ -1,0 +1,22 @@
+// Run: node tests/safe.test.js  (made-up strings). The html helper escapes by default; links from imported text must be http(s)/local; the list sinks use it.
+const fs = require("fs"), assert = require("assert"), {html, log} = require("../safe.js");
+let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+const bad = `<img src=x onerror=alert(1)>"'&`;
+const out = String(html`<b>${bad}</b>`);
+ok(!/<img/.test(out) && out.includes("&lt;img") && out.includes("&quot;") && out.includes("&#39;") && out.includes("&amp;"), "values are escaped by default");
+ok(String(html`${[html`<i>${"<"}</i>`, "<b>"]}`) === "<i>&lt;</i>&lt;b&gt;", "nested html and arrays: inner escaped once, plain strings escaped");
+ok(String(html`${html.raw("<u>x</u>")}`) === "<u>x</u>", "raw passes through");
+ok(String(html`${null}${undefined}${0}`) === "0", "null and undefined print as empty");
+ok(String(html`x${html`<p>${"&"}</p>`}`) === "x<p>&amp;</p>", "no double escaping of nested html");
+["javascript:alert(1)", " JavaScript:alert(1)", "vbscript:x", "data:text/html,<script>", "//evil.test/x", ""].forEach(u => ok(html.url(u) === "", "blocked link: " + u));
+["https://a.test/x?y=1", "http://a.test", "/local", "./a", "new/x.html?z=1", "blob:https://a.test/1", "data:image/png;base64,AAA"].forEach(u => ok(html.url(u) === u, "allowed link: " + u));
+const old = fs.readFileSync(__dirname + "/../old.html", "utf8");
+ok(/<script src="safe\.js\?v=\d+"><\/script><script src="shim\.js\?v=\d+"><\/script>/.test(old), "old.html loads safe.js before shim.js, both with ?v");
+ok(/html`<div class="smsrow">/.test(old), "SMS rows use html``");
+ok(/map\(e=>html`<div class="entry">/.test(old), "entries list uses html``");
+ok(/list\.map\(x=>html`<div class="entry">/.test(old), "money-in list uses html``");
+ok(!/href="\$\{esc\((src|u|d\.url)\)\}"/.test(old), "no raw data link left in href");
+const app = fs.readFileSync(__dirname + "/../new/app.js", "utf8");
+ok(/const dLink=d=>\/\^https\?/.test(app), "new app: deal links must be http(s)");
+const w0 = console.warn; console.warn = () => {}; log("test", new Error("x")); console.warn = w0; ok(global.__errs && /test: x/.test(global.__errs[0]), "walletLog keeps the error");
+console.log("ok - safe html helper (" + n + " checks)");

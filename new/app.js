@@ -315,7 +315,7 @@ function ringFor(m,mon,left){const cur=mon==m.mon,cats=monCats(m,mon),tot=cats.r
   <div class="dleg">${seg.map((x,i)=>`<button data-cat="${x.k}" data-mon="${mon}"><i style="background:${DCOL[i]}"></i><span>${x.n}</span><b>${M(x.v)}</b><small>${Math.round(x.v/tot*100)}%</small></button>`).join("")}</div>
   ${cur&&left!=null?`<div class="dleft">${tx("Left for living this month","باقي للمعيشة هالشهر")} <b style="color:${GR}">${M(left)}</b></div>`:""}`}
 // Forsa: deal link (listing, or a web search for it), tabs by hunt word, one row per deal
-const dLink=d=>d.url||"https://www.google.com/search?q="+encodeURIComponent(d.title);
+const dLink=d=>/^https?:\/\//i.test(d.url||"")?d.url:"https://www.google.com/search?q="+encodeURIComponent(d.title); // v217: shared deal links must be http(s)
 // Beshr 2026-11-24: two kinds of deals. Used = second-hand market (Haraj, OpenSooq...). New = authorized sellers (Extra, Jarir, Noon, Amazon...).
 const USED_SRC=/haraj|حراج|opensooq|السوق المفتوح|dubizzle|olx|mstaml|مستعمل|marketplace|cmp-/i;
 const dKind=d=>USED_SRC.test(d.source)||/\b(used|like new)\b|مستعمل|كالجديد|شبه جديد/i.test(d.title)?"used":"new";

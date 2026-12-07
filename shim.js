@@ -19,41 +19,213 @@
   let user = null, readyResolve; const ready = new Promise(r => readyResolve = r);
 
   /* ---------- data layer ---------- */
+  /* v217: rows carry updated_at; writes are conditional on it (no silent overwrite across devices); collections refresh on
+     resume/focus/online; expenses+income load a recent window; failed writes queue in IndexedDB and replay when online. */
   const cache = {};            // coll -> Map(id -> data)
+  const meta = {};             // coll -> Map(id -> updated_at as the server has it)
+  const win = {};              // coll -> {from: "YYYY-MM-DD" | null (everything loaded), older: Promise|null}
+  const lastSync = {}, lastFull = {};
   const loaded = {};           // coll -> Promise
   const collSubs = {};         // coll -> Set(fn)
   const docSubs = {};          // "coll/id" -> Set(fn)
+  const WINDOWED = {expenses: 1, income: 1}, WINDOW_MONTHS = 12;
+  const log = (w, e) => { if(window.walletLog) window.walletLog(w, e); else (window.__errs = window.__errs || []).push(w + ": " + (e && e.message || e)); };
   const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
   const split = p => { const a = String(p).split("/"); return [a[0], a.slice(1).join("/")]; };
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  function err(e){ const x = new Error(e && e.message || "error"); x.code = /permission|denied|rls/i.test(x.message) ? "permission_denied" : "error"; return x; }
+  const tnum = t => Date.parse(t) || 0;
+  function err(e){ const x = new Error(e && e.message || "error"); x.code = e && e.code === "conflict" ? "conflict" : /permission|denied|rls/i.test(x.message) ? "permission_denied" : "error"; return x; }
+  // a network failure (no answer at all), not a rejection from the server
+  const isNet = e => !!e && !e.code && (/fetch|network|abort|timeout|timed out|load failed|offline/i.test(String(e.message || e)) || (typeof navigator !== "undefined" && navigator.onLine === false));
+  const applyPatch = (cur, patch) => { const o = clone(cur) || {}; Object.entries(patch || {}).forEach(([k, v]) => { if(v && v.__delete__) delete o[k]; else o[k] = clone(v); }); return o; };
+
+  /* small notice on screen (bilingual, text only) */
+  function note(en, ar){
+    try{
+      let AR = false; try{ AR = localStorage.getItem("w-lang") === "ar"; }catch(e){}
+      const el = document.createElement("div"); el.setAttribute("role", "status"); el.textContent = AR ? ar : en;
+      el.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:2000;max-width:420px;margin:0 auto;background:#0F2A4A;color:#fff;border-radius:12px;padding:12px 14px;font:500 14px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px -8px rgba(0,0,0,.4)";
+      if(AR) el.dir = "rtl"; (document.body || document.documentElement).appendChild(el); setTimeout(() => el.remove(), 6000);
+    }catch(e){}
+  }
+  window.walletNote = note;
+
+  /* ---------- offline storage (IndexedDB; plain memory if the browser has none) ---------- */
+  const mem = {snap: new Map(), queue: new Map()};
+  let dbp = null;
+  const idb = () => dbp || (dbp = new Promise(res => { try{ const r = indexedDB.open("wallet-data", 1); r.onupgradeneeded = () => { r.result.createObjectStore("snap"); r.result.createObjectStore("queue"); }; r.onsuccess = () => res(r.result); r.onerror = r.onblocked = () => res(null); }catch(e){ res(null); } }));
+  const kv = {
+    async get(s, k){ const d = await idb(); if(!d) return mem[s].get(k); return new Promise(r => { try{ const q = d.transaction(s).objectStore(s).get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(undefined); }catch(e){ r(undefined); } }); },
+    async put(s, k, v){ const d = await idb(); if(!d){ mem[s].set(k, v); return; } return new Promise(r => { try{ const t = d.transaction(s, "readwrite"); t.objectStore(s).put(v, k); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); },
+    async del(s, k){ const d = await idb(); if(!d){ mem[s].delete(k); return; } return new Promise(r => { try{ const t = d.transaction(s, "readwrite"); t.objectStore(s).delete(k); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); },
+    async all(s){ const d = await idb(); if(!d) return [...mem[s].entries()]; return new Promise(r => { try{ const o = d.transaction(s).objectStore(s), ks = o.getAllKeys(); ks.onsuccess = () => { const vs = o.getAll(); vs.onsuccess = () => r(ks.result.map((k, i) => [k, vs.result[i]])); vs.onerror = () => r([]); }; ks.onerror = () => r([]); }catch(e){ r([]); } }); },
+    async clear(){ mem.snap.clear(); mem.queue.clear(); const d = await idb(); if(!d) return; return new Promise(r => { try{ const t = d.transaction(["snap", "queue"], "readwrite"); t.objectStore("snap").clear(); t.objectStore("queue").clear(); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); }
+  };
+  const snapKey = c => (user ? user.id : "?") + "/" + c, snapTimer = {};
+  function saveSnap(c){ clearTimeout(snapTimer[c]); snapTimer[c] = setTimeout(() => { if(!cache[c] || !user) return;
+    kv.put("snap", snapKey(c), {from: win[c] && win[c].from || null, sync: lastSync[c] || null, rows: [...cache[c].entries()].map(([id, d]) => [id, d, meta[c].get(id) || null])}).catch(e => log("snapshot " + c, e)); }, 1500); }
+
+  /* ---------- reading ---------- */
+  const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  // Window start for a collection: 12 months back, or the balance starting point if that is older (the balance sums since then).
+  // No starting point saved = the balance sums everything, so load everything.
+  async function windowStart(c){
+    if(!WINDOWED[c]) return null;
+    await load("settings"); const bal = cache.settings && cache.settings.get("balance"); if(!bal) return null;
+    const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - WINDOW_MONTHS); const cut = ymd(t), as = String(bal.asOf || "0000-00-00");
+    return as < cut ? as : cut;
+  }
+  async function fetchRows(c, o){
+    const out = []; let from = 0;
+    for(;;){
+      let q = sb.from("app_docs").select("id,data,updated_at").eq("coll", c);
+      if(o.from) q = q.or("data->>date.gte." + o.from + ",data->>date.is.null");
+      if(o.before) q = q.lt("data->>date", o.before);
+      if(o.since) q = q.gte("updated_at", o.since);
+      const {data, error} = await q.order("id").range(from, from + 999);
+      if(error) throw error;
+      out.push(...data); if(data.length < 1000) break; from += 1000;
+    }
+    return out;
+  }
+  const maxTs = (rows, prev) => rows.reduce((a, r) => tnum(r.updated_at) > tnum(a) ? r.updated_at : a, prev || null);
+  function overlayQueue(c){ // changes made offline that have not reached the server yet stay visible
+    queue.filter(o => o.coll === c && cache[c]).forEach(o => { if(o.kind === "del") cache[c].delete(o.id); else cache[c].set(o.id, clone(o.kind === "patch" ? applyPatch(cache[c].get(o.id), o.patch) : o.data)); });
+  }
   async function load(c, force){
     if(loaded[c] && !force) return loaded[c];
-    window.__stage="loading"; (window.__pend=window.__pend||{})[c]=1;
+    window.__stage = "loading"; (window.__pend = window.__pend || {})[c] = 1;
+    const prev = loaded[c];
     loaded[c] = (async () => {
-      const m = new Map(); let from = 0;
-      for(;;){
-        const {data, error} = await sb.from("app_docs").select("id,data").eq("coll", c).range(from, from + 999);
-        if(error) { delete loaded[c]; delete window.__pend[c]; (window.__errs||[]).push(c+": "+error.message); throw err(error); }
-        data.forEach(r => m.set(r.id, r.data)); if(data.length < 1000) break; from += 1000;
+      const from = win[c] && win[c].from === null && cache[c] ? null : await windowStart(c); // a reload keeps older rows already fetched
+      let rows, snap = null;
+      try{ rows = await fetchRows(c, {from}); }
+      catch(e){
+        snap = isNet(e) ? await kv.get("snap", snapKey(c)) : null;
+        if(!snap){ if(prev) loaded[c] = prev; else delete loaded[c]; delete window.__pend[c]; (window.__errs = window.__errs || []).push(c + ": " + (e && e.message)); throw err(e); }
+        rows = snap.rows.map(r => ({id: r[0], data: r[1], updated_at: r[2]})); window.__stale = 1; note("You are offline. Showing what was saved on this phone.", "ما فيه إنترنت. تشوف آخر بيانات انحفظت على الجوال.");
       }
-      cache[c] = m; delete window.__pend[c]; return m;
+      const m = new Map(), t = new Map(); rows.forEach(r => { m.set(r.id, r.data); t.set(r.id, r.updated_at || null); });
+      cache[c] = m; meta[c] = t; win[c] = {from: snap ? snap.from : from, older: null}; lastSync[c] = maxTs(rows, null); lastFull[c] = Date.now();
+      overlayQueue(c); if(!snap) saveSnap(c); delete window.__pend[c]; return m;
     })();
     return loaded[c];
   }
+  // pick up what other devices changed: only rows updated since the last sync (a full reload if away a long time, which also catches deletes)
+  async function refresh(c){
+    if(!loaded[c]) return; await loaded[c];
+    if(Date.now() - (lastFull[c] || 0) > 10 * 60e3){ await load(c, true); emit(c); return; }
+    const rows = await fetchRows(c, {from: win[c] && win[c].from, since: lastSync[c]});
+    let changed = false;
+    rows.forEach(r => { if(queue.some(o => o.coll === c && o.id === r.id)) return; if(meta[c].get(r.id) !== r.updated_at){ cache[c].set(r.id, r.data); meta[c].set(r.id, r.updated_at || null); changed = true; } });
+    lastSync[c] = maxTs(rows, lastSync[c]); if(changed){ emit(c); saveSnap(c); }
+  }
+  // older rows on demand (month navigation, streaks)
+  async function loadOlder(c){
+    await load(c); const w = win[c]; if(!w || !w.from) return false; if(w.older) return w.older;
+    w.older = (async () => {
+      const rows = await fetchRows(c, {before: w.from});
+      rows.forEach(r => { if(!cache[c].has(r.id)){ cache[c].set(r.id, r.data); meta[c].set(r.id, r.updated_at || null); } });
+      w.from = null; emit(c); saveSnap(c); return true;
+    })().catch(e => { w.older = null; throw e; });
+    return w.older;
+  }
+  window.walletLoadOlder = c => loadOlder(c);
+  window.walletPartial = c => (win[c] && win[c].from) || null;
+
   const docSnap = (c, id) => { const m = cache[c]; const has = !!(m && m.has(id)); const d = has ? m.get(id) : undefined; return {id, exists: has, data: () => clone(d)}; };
   const collSnap = c => { const docs = [...(cache[c] || new Map()).entries()].map(([id, d]) => ({id, exists: true, data: () => clone(d)})); return {docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f)}; };
   function emit(c, id){
     (collSubs[c] || []).forEach(f => { try{ f(collSnap(c)); }catch(e){ console.error(e); } });
     if(id != null) (docSubs[c + "/" + id] || []).forEach(f => { try{ f(docSnap(c, id)); }catch(e){ console.error(e); } });
-    else Object.keys(docSubs).filter(k => k.startsWith(c + "/")).forEach(k => docSubs[k].forEach(f => { try{ f(docSnap(c, k.slice(c.length + 1))); }catch(e){} }));
+    else Object.keys(docSubs).filter(k => k.startsWith(c + "/")).forEach(k => docSubs[k].forEach(f => { try{ f(docSnap(c, k.slice(c.length + 1))); }catch(e){ log("snapshot", e); } }));
   }
-  async function write(c, id, data){
+
+  /* ---------- writing: conditional on updated_at; offline writes wait in a queue ---------- */
+  let queue = [], flushing = false, qn = 0, qTimer = 0;
+  const pendingChanged = () => { window.__pendingWrites = queue.length; try{ window.dispatchEvent(new CustomEvent("wallet-sync", {detail: {pending: queue.length}})); }catch(e){} };
+  async function enqueue(op){
+    op.n = Date.now() * 1000 + (qn++ % 1000); op.uid = user && user.id; queue.push(op);
+    await kv.put("queue", op.n, op).catch(e => log("queue", e));
+    const c = op.coll; if(cache[c]){ if(op.kind === "del") cache[c].delete(op.id); else cache[c].set(op.id, clone(op.kind === "patch" ? applyPatch(cache[c].get(op.id), op.patch) : op.data)); emit(c, op.id); }
+    pendingChanged(); clearTimeout(qTimer); qTimer = setTimeout(() => flush(), 30000);
+    note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت.");
+  }
+  async function commit(c, id, data, patch, known, o){
+    o = o || {}; const ts = new Date().toISOString(); let res;
+    if(known === undefined) res = await sb.from("app_docs").upsert({coll: c, id, data, updated_at: ts}, {onConflict: "user_id,coll,id"}).select("updated_at");
+    else { let q = sb.from("app_docs").update({data, updated_at: ts}).eq("coll", c).eq("id", id); q = known === null ? q.is("updated_at", null) : q.eq("updated_at", known); res = await q.select("updated_at"); }
+    if(res.error){
+      if(isNet(res.error)){ if(o.replay){ const x = new Error("offline"); x.net = true; throw x; } return enqueue({coll: c, id, kind: patch ? "patch" : "set", data: patch ? undefined : data, patch}); }
+      throw err(res.error);
+    }
+    if(known !== undefined && !(res.data && res.data.length)) return conflict(c, id, patch, o);
+    meta[c].set(id, res.data && res.data[0] && res.data[0].updated_at || ts); cache[c].set(id, clone(data)); emit(c, id); saveSnap(c);
+  }
+  // someone else changed this row since we read it: reload it, keep a field patch on top of the fresh copy, tell the person
+  async function conflict(c, id, patch, o){
+    const {data, error} = await sb.from("app_docs").select("id,data,updated_at").eq("coll", c).eq("id", id);
+    if(error){ if(isNet(error) && o.replay){ const x = new Error("offline"); x.net = true; throw x; } throw err(error); }
+    const row = data && data[0];
+    if(!row){ cache[c].delete(id); meta[c].delete(id); emit(c, id); note("This was deleted on another device.", "انحذف من جهاز ثاني."); throw Object.assign(new Error("deleted elsewhere"), {code: "conflict"}); }
+    cache[c].set(id, row.data); meta[c].set(id, row.updated_at || null); emit(c, id);
+    if(patch && !o.again){
+      note("Changed on another device, reloaded. Your change was kept.", "تغيّر من جهاز ثاني وانعاد تحميله. تعديلك انحفظ.");
+      return commit(c, id, applyPatch(row.data, patch), patch, row.updated_at || null, Object.assign({}, o, {again: 1}));
+    }
+    note("Changed on another device, reloaded. Please try again.", "تغيّر من جهاز ثاني وانعاد تحميله. جرّب مرة ثانية.");
+    throw Object.assign(new Error("changed on another device"), {code: "conflict"});
+  }
+  async function write(c, id, data, patch){
     await load(c);
-    const {error} = await sb.from("app_docs").upsert({coll: c, id, data, updated_at: new Date().toISOString()}, {onConflict: "user_id,coll,id"});
-    if(error) throw err(error);
-    cache[c].set(id, clone(data)); emit(c, id);
+    return commit(c, id, data, patch, meta[c].has(id) ? meta[c].get(id) : undefined);
   }
+  async function remove(c, id){
+    await load(c);
+    const {error} = await sb.from("app_docs").delete().eq("coll", c).eq("id", id);
+    if(error){ if(isNet(error)) return enqueue({coll: c, id, kind: "del"}); throw err(error); }
+    cache[c].delete(id); meta[c].delete(id); emit(c, id); saveSnap(c);
+  }
+  async function flush(){
+    if(flushing || !user || !queue.length) return; flushing = true; clearTimeout(qTimer);
+    try{
+      while(queue.length){
+        const op = queue[0], c = op.coll;
+        try{
+          if(op.uid && user && op.uid !== user.id){ /* another account's leftovers: drop */ }
+          else {
+            await load(c);
+            if(op.kind === "del"){ const {error} = await sb.from("app_docs").delete().eq("coll", c).eq("id", op.id); if(error) throw error; cache[c].delete(op.id); meta[c].delete(op.id); }
+            else if(op.kind === "patch"){
+              const {data, error} = await sb.from("app_docs").select("id,data,updated_at").eq("coll", c).eq("id", op.id); if(error) throw error;
+              const row = data && data[0]; if(!row){ const x = new Error("row is gone"); x.code = "gone"; throw x; }
+              await commit(c, op.id, applyPatch(row.data, op.patch), op.patch, row.updated_at || null, {replay: 1});
+            } else { await commit(c, op.id, op.data, null, meta[c].has(op.id) ? meta[c].get(op.id) : undefined, {replay: 1}); }
+          }
+        }catch(e){
+          if(e && (e.net || isNet(e))){ break; }                     // still offline: keep the rest for next time
+          log("sync " + op.kind + " " + c, e); note("One change could not be saved (" + (e && e.code === "conflict" ? "changed elsewhere" : "rejected") + ").", "تعذّر حفظ تعديل واحد.");
+        }
+        queue.shift(); await kv.del("queue", op.n).catch(() => {}); pendingChanged();
+      }
+    } finally { flushing = false; pendingChanged(); if(queue.length){ clearTimeout(qTimer); qTimer = setTimeout(() => flush(), 30000); } }
+  }
+  async function initQueue(){
+    const all = await kv.all("queue"); queue = all.map(x => x[1]).filter(o => o && o.coll && !(o.uid && user && o.uid !== user.id)).sort((a, b) => a.n - b.n);
+    pendingChanged(); if(queue.length) flush();
+  }
+  // coming back to the app, getting focus or getting the connection back: send waiting changes, then pick up other devices' changes
+  let lastResume = 0;
+  async function resume(force){
+    if(!user || (!force && Date.now() - lastResume < 3000)) return; lastResume = Date.now();
+    await flush();
+    await Promise.all(Object.keys(loaded).map(c => refresh(c).catch(e => log("refresh " + c, e))));
+  }
+  document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") resume(); });
+  window.addEventListener("focus", () => resume());
+  window.addEventListener("online", () => resume(true));
+  window.walletSync = {pending: () => queue.length, flush, resume: () => resume(true), reload: c => load(c, true).then(() => emit(c))};
+
   function docRef(path){
     const [c, id] = split(path);
     return {
@@ -61,8 +233,8 @@
       async get(){ await load(c); return docSnap(c, id); },
       async set(data){ return write(c, id, clone(data) || {}); },
       async update(patch){ await load(c); if(!cache[c].has(id)) throw Object.assign(new Error("not found"), {code: "not_found"});
-        const cur = clone(cache[c].get(id)) || {}; Object.entries(patch || {}).forEach(([k, v]) => { if(v && v.__delete__) delete cur[k]; else cur[k] = clone(v); }); return write(c, id, cur); },
-      async delete(){ await load(c); const {error} = await sb.from("app_docs").delete().eq("coll", c).eq("id", id); if(error) throw err(error); cache[c].delete(id); emit(c, id); },
+        patch = clone(patch) || {}; return write(c, id, applyPatch(cache[c].get(id), patch), patch); },
+      async delete(){ return remove(c, id); },
       onSnapshot(fn, onErr){ const k = c + "/" + id; (docSubs[k] = docSubs[k] || new Set()).add(fn);
         load(c).then(() => fn(docSnap(c, id))).catch(e => onErr && onErr(e)); return () => docSubs[k].delete(fn); }
     };
@@ -77,9 +249,6 @@
     };
   }
   const db = {doc: docRef, collection: collRef};
-  // pick up changes made on another device when the app comes back to the front
-  document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && user)
-    Object.keys(loaded).forEach(c => load(c, true).then(() => emit(c)).catch(() => {})); });
 
   /* ---------- receipt and product photos: private storage, one folder per user ---------- */
   const assets = {
@@ -292,13 +461,13 @@
     if(u && /[?&]signin=new\b/.test(location.search)){ location.replace(location.pathname.replace(/old\.html$/, "")); return; }
     if(user) { if(!u || u.id !== user.id) location.reload(); return; }
     if(!u){ if(document.body) gate(); else document.addEventListener("DOMContentLoaded", gate); return; }
-    user = u; window.__stage="signed in"; const g = document.getElementById("authGate"); if(g) g.remove(); readyResolve();
+    user = u; window.__stage="signed in"; const g = document.getElementById("authGate"); if(g) g.remove(); readyResolve(); initQueue();
   }
   window.walletEmail = () => (user && user.email) || "";
   window.walletSignOut = async () => {
     // stop pushes for this account on this phone (Security JC-015)
     try { await Promise.race([(async () => { const r = await navigator.serviceWorker.ready, x = await r.pushManager.getSubscription(); if (x) { const ep = x.endpoint; await x.unsubscribe(); await sb.rpc("push_off", { p_endpoint: ep }); } })(), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-    await sb.auth.signOut(); location.reload(); };
+    await kv.clear(); await sb.auth.signOut(); location.reload(); };
   /* Delete account: photos, all saved data, then the login itself (SQL function delete_my_account() in Supabase). */
   window.walletDeleteAccount = async () => {
     if(!user) throw new Error("not signed in");
@@ -314,12 +483,13 @@
       const {error: e3} = await sb.from("app_docs").delete().eq("user_id", user.id);
       if(e3) throw err(e3);
     }
+    try{ await kv.clear(); }catch(e){}
     try{ Object.keys(localStorage).filter(k => /^w-/.test(k) && k !== "w-lang").forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); }catch(e){}
     try{ await sb.auth.signOut({scope: "local"}); }catch(e){}
   };
   window.__stage="checking sign-in";
   sb.auth.getSession().then(({data, error}) => { if(error) (window.__errs||[]).push("session: "+error.message); start(data && data.session && data.session.user); })
     .catch(e => { (window.__errs||[]).push("session: "+(e && e.message || e)); start(null); });
-  sb.auth.onAuthStateChange((ev, session) => { if(ev === "SIGNED_IN" || ev === "SIGNED_OUT") start(session && session.user); });
+  sb.auth.onAuthStateChange((ev, session) => { if(ev === "SIGNED_OUT") kv.clear().catch(() => {}); if(ev === "SIGNED_IN" || ev === "SIGNED_OUT") start(session && session.user); });
   if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
