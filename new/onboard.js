@@ -308,7 +308,7 @@ function setup(ctx){
   {kk:T("1 of 2","1 من 2"),h:T("Monthly salary","الراتب الشهري"),ld:T("After deductions","بعد الخصومات"),cta:T("Continue","تابع"),ok:()=>+S.salary>0,
    html:()=>`<div class="cd tab"><span class="ctb">${PH("wallet")}</span><div class="ck">${T("Salary","الراتب")}</div><label class="wamt"><b>${RS}</b><input id="wsal" inputmode="numeric" placeholder="0" value="${S.salary?fm(S.salary):""}" aria-label="${T("Salary","الراتب")}"></label>
    <div class="pd"><span>${T("Payday on the","يوم الراتب")}</span><span class="stp"><button data-pd="-1" aria-label="-">−</button><b id="wpd">${ord(S.payday)}</b><button data-pd="1" aria-label="+">+</button></span></div></div>`},
-  {kk:T("2 of 2","2 من 2"),h:T("Must pay each month","الالتزامات الشهرية"),ld:T("Grey = examples, counted as 0. Type yours or leave empty.","الرمادي أمثلة وتُحسب صفر. اكتب مبلغك أو اتركها فاضية."),cta:T("See my month","شوف شهري"),ok:()=>true,
+  {kk:T("2 of 2","2 من 2"),h:T("Must pay each month","الالتزامات الشهرية"),ld:T("Grey = examples, counted as 0. Type yours or leave empty.","الرمادي أمثلة وتنحسب صفر. اكتب مبلغك أو اتركها فاضية."),cta:T("See my month","شوف شهري"),ok:()=>true,
    html:()=>`<div class="cd tab"><span class="ctb">${PH("receipt")}</span><div class="ck">${T("Must pay","الالتزامات")}<small id="wbt">${M(sum(S.bills.map(b=>b.amt)))}</small></div><div style="margin-top:10px">${S.bills.map((b,i)=>`<div class="row"><span class="ic">${PH(BILL[b.k][2])}</span><span class="wnm">${b.k=="custom"?`<input class="n" data-bn="${i}" placeholder="${T("Name it","سمّها")}" value="${esc(b.name)}" maxlength="40">`:BILL[b.k][AR?1:0]}</span><span class="v"><input data-ba="${i}" inputmode="numeric" value="${b.amt?fm(b.amt):""}" placeholder="${billPh(b.k)}" aria-label="${esc(bName(b))}"></span><button class="wx" data-bx="${i}" aria-label="${T("Remove","إزالة")}">${PH("x")}</button></div>`).join("")}</div>
    ${S.addB?`<div class="pills">${Object.keys(BILL).filter(k=>k=="custom"||!S.bills.some(b=>b.k==k)).map(k=>`<button class="pill" data-pb="${k}">${BILL[k][AR?1:0]}</button>`).join("")}</div>`:`<button class="add" data-ab="1">+ ${T("Add must-pay","أضف التزام")}</button>`}</div>`},
   {kk:T("Done","تم"),h:T("Your month","شهرك"),ld:"",cta:T("Start tour","ابدأ الجولة"),ok:()=>true,
@@ -382,7 +382,7 @@ function tour(ctx){
    <div class="cd">${row("basket",T("Panda","بنده"),T("Groceries · bank message","بقالة · رسالة البنك"),45,1)}${row("coffee",T("Coffee shop","مقهى"),T("Coffee · bank message","قهوة · رسالة البنك"),18)}</div>`},
   {kk:T("2 of 4 · Store","2 من 4 · المتجر"),h:T("Bills reveal lowest prices","الفواتير تكشف أقل الأسعار"),ld:T("Everyone adds. Everyone saves.","الكل يضيف، والكل يوفّر."),
    html:()=>`${ex}<div class="xq l">${T("I paid","دفعت")} ${M(40)} ${T("for Fairy 3L","على فيري 3 لتر")}</div><div class="xq r">${T("Same item:","نفس الغرض:")} ${M(20)} ${T("at Lulu","في لولو")}</div>
-   <div class="cd xc">${bar(T("Lulu","لولو"),20,50,1)}${bar(T("Panda","بنده"),29,72)}${bar(T("Danube","الدانوب"),40,100)}<div class="xt">${PH("users")} ${T("Bills keep prices fresh. Shared with no name. Turn off in Settings.","الفواتير تُبقي الأسعار محدّثة. تُشارك بدون اسم. أوقفها من الإعدادات.")}</div></div>`},
+   <div class="cd xc">${bar(T("Lulu","لولو"),20,50,1)}${bar(T("Panda","بنده"),29,72)}${bar(T("Danube","الدانوب"),40,100)}<div class="xt">${PH("users")} ${T("Bills keep prices fresh. Shared with no name. Turn off in Settings.","الفواتير تخلي الأسعار محدّثة. تنشارك بدون اسم. وقّفها من الإعدادات.")}</div></div>`},
   // Beshr 2026-11-25: show how easy adding a bill is (photo -> we read it -> prices saved)
   {kk:T("3 of 4 · Add bill","3 من 4 · أضف فاتورة"),h:T("Snap a bill, done","صوّر الفاتورة، وخلاص"),ld:T("Tap Add bill.","اضغط أضف فاتورة."),
    html:()=>`${ex}<div class="xsms"><span>${PH("camera")}</span><p><b>${T("Bill photo","صورة الفاتورة")}</b>${T("Lulu · 3 items","لولو · 3 أغراض")}</p></div>
@@ -433,14 +433,14 @@ function guide(ctx){
   :`<button class="gb" data-a="add">${PH("plus-circle")}${T("Add Shortcut","أضف الاختصار")}</button>`;
  const w=document.createElement("div");w.className="wgd";w.dir=AR?"rtl":"ltr";w.setAttribute("role","dialog");w.setAttribute("aria-modal","true");
  w.innerHTML=`<div class="wgh"><b>${T("Connect bank messages","اربط رسائل البنك")}</b><button aria-label="${T("Close","أغلق")}">${PH("x")}</button></div><div class="gs">
-  <div class="gi">${T("Bank messages <b>add themselves</b>. Codes (OTP) never saved. 1 minute, once.","رسائل البنك <b>تنضاف تلقائياً</b>. الرموز (OTP) لا تُحفظ أبداً. دقيقة واحدة، مرة واحدة.")}</div>
+  <div class="gi">${T("Bank messages <b>add themselves</b>. Codes (OTP) never saved. 1 minute, once.","رسائل البنك <b>تنضاف لحالها</b>. الرموز (OTP) ما تنحفظ أبداً. دقيقة وحدة، مرة وحدة.")}</div>
   <div class="gst"><i></i><span>${T("Waiting for first bank message…","بانتظار أول رسالة بنك…")}</span></div>
   ${btns}
   <div class="gprog" aria-hidden="true">${[1,2,3,4,5,6].map(()=>"<i></i>").join("")}</div><ol class="gsteps">${steps.map((x,i)=>`<li data-n="${i+1}" role="checkbox" aria-checked="false" tabindex="0"><em>${i+1}</em><span>${x}</span></li>`).join("")}<li class="g6" data-n="6"><em>6</em><span><b class="g6t"></b><small class="g6s"></small></span></li></ol>
   <div class="st"><div class="gr"><button class="gb l s" data-a="test">${T("Send a test","أرسل تجربة")}</button><button class="gb l s" data-a="new">${T("New key","مفتاح جديد")}</button></div><div class="gout"></div></div>
   <div class="gvt">${T("Watch how","شاهد الطريقة")}</div>
   <video class="vid" src="new/media/sms-${AND?"android":"ios"}-${L}.mp4?v=2" autoplay muted loop playsinline preload="auto" aria-label="${T("How-to video","فيديو الطريقة")}"></video>
-  <div class="done">${T("Your screen may differ.","قد تختلف شاشتك قليلاً.")}</div></div>`;
+  <div class="done">${T("Your screen may differ.","جوالك ممكن يختلف شوي.")}</div></div>`;
  if(ctx.first)w.insertAdjacentHTML("beforeend",`<div class="gft"><button class="gl">${T("Later","بعدين")}</button><span class="gc"></span><button class="gn">${T("Done","تم")}</button></div>`);
  document.body.appendChild(w);requestAnimationFrame(()=>requestAnimationFrame(()=>w.classList.add("on")));
  // v218: numbered steps you tick (kept on this phone), a live check that flips from "waiting" to "connected" when a real bank message arrives, and a test button
@@ -453,7 +453,7 @@ function guide(ctx){
   const live=S.phase=="connected"?T("Connected ✓ Last bank message ","متصل ✓ آخر رسالة بنك ")+ago(Date.now()-lastT):S.phase=="waiting"?T("Waiting for first bank message…","بانتظار أول رسالة بنك…"):T(`Step ${cur?cur.n:5} of 5`,`الخطوة ${cur?cur.n:5} من 5`);
   gst.classList.toggle("ok",S.phase=="connected");gst.querySelector("span").textContent=live;
   g6.textContent=S.phase=="connected"?T("Connected ✓","متصل ✓"):T("Waiting for first bank message…","بانتظار أول رسالة بنك…");
-  g6s.textContent=S.phase=="connected"?"":S.test=="ok"?T("Test sent. Next: buy something small or wait for a bank message.","وصلت التجربة. الآن اشترِ شيئاً بسيطاً أو انتظر رسالة بنك."):T("Turns green here on its own. Or tap Send a test.","يتحول أخضر هنا تلقائياً. أو اضغط أرسل تجربة.");
+  g6s.textContent=S.phase=="connected"?"":S.test=="ok"?T("Test sent. Next: buy something small or wait for a bank message.","وصلت التجربة. الحين اشتر شي بسيط أو انتظر رسالة بنك."):T("Turns green here on its own. Or tap Send a test.","يتحول أخضر هنا لحاله. أو اضغط أرسل تجربة.");
   w.querySelectorAll(".gprog i").forEach((i,k)=>i.classList.toggle("on",S.steps[k].state=="done"));w.querySelector(".gprog").classList.toggle("ok",S.phase=="connected")};
  const check=async()=>{if(!ctx.lastSms||!w.isConnected)return;const t=await Promise.resolve(ctx.lastSms()).catch(()=>0);if(t){lastT=t;render()}else poll=setTimeout(check,4000)};render();check();
  w.querySelector(".gsteps").addEventListener("click",e=>{const li=e.target.closest("li[data-n]");if(!li||li.classList.contains("g6"))return;const n=+li.dataset.n;tick(n,!ticked.includes(n))});
@@ -466,9 +466,9 @@ function guide(ctx){
  w.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a;
   if(a=="test"){tst="sending";render();say(T("Sending…","أرسل…"));if(!key)await getK();const r=key&&ctx.test?await ctx.test(key).catch(()=>""):"";const good=String(r).startsWith("Logged");tst=good?"ok":"fail";render();
    return say(good?T("Works. The test expense was saved, then removed.","شغّال. انحفظ مصروف التجربة ثم انحذف."):T("Not working yet. Ask for help.","ما اشتغل للحين. اطلب مساعدة."),good)}
-  if(a=="new"){if(!ctx.newKey)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=T("Sure? Tap again","متأكد؟ اضغط مرة ثانية");return say(T("Old key and Shortcut stop working.","المفتاح والاختصار القديمان يتوقفان."))}delete b.dataset.sure;b.textContent=T("New key","مفتاح جديد");const k=await Promise.resolve(ctx.newKey()).catch(()=>"");if(!k)return say(T("Couldn't make a key. Try again.","ما قدرت أسوي مفتاح. أعد المحاولة."));key=k;
+  if(a=="new"){if(!ctx.newKey)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=T("Sure? Tap again","متأكد؟ اضغط مرة ثانية");return say(T("Old key and Shortcut stop working.","المفتاح والاختصار القديمان يتوقفان."))}delete b.dataset.sure;b.textContent=T("New key","مفتاح جديد");const k=await Promise.resolve(ctx.newKey()).catch(()=>"");if(!k)return say(T("Couldn't make a key. Try again.","ما قدرت أسوي مفتاح. جرّب مرة ثانية."));key=k;
    return say(T("New key made. Old key stopped. Set up the Shortcut again.","تم إنشاء مفتاح جديد، والقديم توقف. جهّز الاختصار مرة ثانية."),1)}
-  if(!key){say(T("One moment…","لحظة…"));await getK();if(!key)return say(T("Key not ready. Retry in 1 min.","المفتاح غير جاهز. أعد المحاولة بعد دقيقة."))}
+  if(!key){say(T("One moment…","لحظة…"));await getK();if(!key)return say(T("Key not ready. Retry in 1 min.","المفتاح مو جاهز. جرّب بعد دقيقة."))}
   if(a=="url"){const c=await copy(ctx.smsUrl||"");c&&tick(1);return say(c?T("URL copied. Paste in MacroDroid.","انتسخ الرابط. الصقه في MacroDroid."):ctx.smsUrl)}
   if(a=="body"){const c=await copy(body(key));c&&tick(4);return say(c?T("Body copied. Paste in MacroDroid.","انتسخ المحتوى. الصقه في MacroDroid."):body(key))}
   // iPhone: copy the key on this tap only, then open the shared Shortcut at once (Security lead 2026-11-25)
