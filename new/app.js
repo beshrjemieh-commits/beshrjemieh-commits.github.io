@@ -10,6 +10,7 @@ document.documentElement.dir=AR?"rtl":"ltr";document.documentElement.lang=AR?"ar
 // QA 2026-11-25: short labels end on a whole word, never mid-word ("Almarai Fresh Mi"); one long word gets "…"
 const cutW=(t,n)=>{t=String(t||"").trim();if(t.length<=n)return esc(t);const w=t.slice(0,n+1).replace(/\s+\S*$/,"").replace(/[\s·,\-–]+$/,"");return esc(w&&w.length<t.length&&/\s/.test(t.slice(0,n+1))?w:t.slice(0,n-1)+"…")};
 const RS="⃁",tx=(e,a)=>AR?a:e,dys=n=>AR?(n==1?"يوم واحد":n==2?"يومين":n>=3&&n<=10?`${n} أيام`:`${n} يوم`):(n==1?"1 day":`${n} days`),_nf=new Intl.NumberFormat("en-US"),fmt=n=>_nf.format(Math.round(n)),M=v=>`<bdi dir="ltr">${RS}${typeof v=="number"?fmt(v):v}</bdi>`;
+const html=window.html;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const HOME_PHOTOS=1; const LOOK=2; if(LOOK==2)document.documentElement.classList.add("l2"); // Beshr 2026-11-25 look picks: Text 2 + Bg 3 + Tabs 6; set LOOK=1 for the old look
  const M2=v=>{v=Math.round(+v*100)/100;return `<bdi dir="ltr">⃁${v.toLocaleString("en-US",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2})}</bdi>`}; // Beshr 2026-11-25 video 4: Home Store/Forsa photo + short line; 0 = old rotating charts
@@ -90,12 +91,15 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,a
 async function delAccount(){const {data:{user}}=await sb.auth.getUser();if(!user)throw new Error("not signed in");
  const bk=sb.storage.from("receipts");for(let i=0;i<50;i++){const {data,error}=await bk.list(user.id,{limit:1000});if(error||!data||!data.length)break;const {error:e2}=await bk.remove(data.map(f=>user.id+"/"+f.name));if(e2)break}
  const {error}=await sb.rpc("delete_my_account");let partial=false;if(error){const {error:e3}=await sb.from("app_docs").delete().eq("user_id",user.id);if(e3)throw e3;partial=true}
+ try{await WD.clear()}catch(e){}
  try{Object.keys(localStorage).filter(k=>/^w-/.test(k)&&k!="w-lang").forEach(k=>localStorage.removeItem(k));sessionStorage.clear()}catch(e){}
  try{await sb.auth.signOut({scope:"local"})}catch(e){}
  return partial}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-async function put(coll,id,data){const {error}=await sb.from("app_docs").upsert({coll,id,data,updated_at:new Date().toISOString()},{onConflict:"user_id,coll,id"});if(error)throw error}
-async function del(coll,id){const {error}=await sb.from("app_docs").delete().eq("coll",coll).eq("id",id);if(error)throw error}
+// v217: saves go through the safe data layer (wdata.js): conditional on updated_at with a field-by-field merge on conflict, and an offline queue
+const wlog=(w,e)=>{try{window.walletLog?window.walletLog(w,e):console.warn(w,e)}catch(_){}};
+const WD=window._WD=window.WData(sb,{uid:()=>CUID,note:(e,a)=>{try{window._toast&&window._toast(esc(AR?a:e))}catch(_){}},conflict:()=>{try{window._rebuild&&window._rebuild()}catch(_){}}});
+const put=(coll,id,data)=>WD.put(coll,id,data),del=(coll,id)=>WD.del(coll,id);
 // ---------- bank SMS reader (same rules as the full app) ----------
 const AR_D=t=>String(t||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g,".").replace(/٬/g,",");
 const SMS_CAT=[["carcare",/(car wash|مغسلة|tire|tyre|كفرات|زيوت|oil change|ورشة|صيانة|قطع غيار|najm|نجم)/i],["fuel",/(aldrees|petromin|sasco|naft|نفط|الدريس|بترومين|ساسكو|محطة|fuel|petrol|بنزين)/i],["grocery",/(بقالة|baqala|bakala|grocery|تموينات|mini ?market|ميني ماركت)/i],["market",/(panda|بنده|tamimi|التميمي|danube|الدانوب|othaim|العثيم|lulu|لولو|carrefour|كارفور|farm|المزرعة|manuel|nesto|hyper|هايبر|supermarket|سوبرماركت|nana)/i],["rides",/(\bjeeny\b|جيني|\buber\b(?!\s*eats)|أوبر|اوبر|\bcareem\b(?!\s*(food|now|quik|pay))|كريم رايد|كريم للتوصيل|\bbolt\b|بولت|\bkaiian\b|كايان|\btaxi\b|تاكسي)/i],["shop",/(amazon|امازون|noon|نون|namshi|shein|centrepoint|zara|h&m|ikea|ايكيا|jarir|جرير|extra|اكسترا|mall|مول|apple store|nike|adidas|max fashion|redtag)/i],["smoke",/(tobacco|smoke|iqos|vape|دخان|تبغ|معسل|شيشة|سجائر|ايكوس)/i],["coffee",/(starbucks|coffee|caf[eé]|كافيه|قهوة|كوفي|dunkin|tim hortons|half million|هاف مليون|barns|بارنز|dose|brew|roaster|costa)/i],["food",/(jahez|hunger|talabat|mrsool|keeta|toyou|restaurant|مطعم|جاهز|هنقر|مرسول|burger|برجر|pizza|kfc|mcdonald|albaik|البيك|herfy|هرفي|shawarma|شاورما|bakery|مخبز|baskin)/i],["fun",/(cinema|vox|muvi|amc|playstation|psn|steam|xbox|game|سينما|ترفيه|boulevard|webook|bowling)/i],["phone",/(mobily|موبايلي|stc|zain|زين|salam|virgin mobile)/i],["util",/(saudi electricity|الكهرباء|nwc|المياه|internet|انترنت)/i]];
@@ -176,14 +180,16 @@ const PUSH=(()=>{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(
  return {ios,inst,supported,can,cur,kinds,save,enable,off,sync,lang,chipOk,chipNo,chipAsk}})();
 window._pushAsk=()=>PUSH.chipAsk();window._pushNo=()=>PUSH.chipNo();
 async function load(){
- const C=["expenses","income","debts","goals","prices","products","deals","settings","smsraw","smscheck"];let rows=[],from=0;
- for(;;){const {data,error}=await sb.from("app_docs").select("coll,id,data").in("coll",C).range(from,from+999);if(error)throw error;rows=rows.concat(data);if(data.length<1000)break;from+=1000}
+ const C=["expenses","income","debts","goals","prices","products","deals","settings","smsraw","smscheck"];
+ const {rows,stale}=await WD.rows(C); // v217: expenses + income come as a 12-month window (or back to the balance starting point); older rows on demand
  const by={};C.forEach(c=>by[c]=[]);rows.forEach(r=>by[r.coll].push(Object.assign({id:r.id},r.data||{})));
  const set=Object.fromEntries(by.settings.map(x=>[x.id,x]));
- let shared=[],community=[];try{const r=await sb.rpc("shared_deals");if(Array.isArray(r.data))shared=r.data.map(x=>Object.assign({id:x.id,shared:true},x.data||{}))}catch(e){}
+ let shared=[],community=[],cphotos=[];
+ if(stale){try{const c=JSON.parse(localStorage.getItem("w-cache")||"null");if(c&&c.R){shared=c.R.shared||[];community=c.R.community||[];cphotos=c.R.cphotos||[]}}catch(e){}return {by,set,shared,community,cphotos}} // offline: keep what the last good load had
+ try{const r=await sb.rpc("shared_deals");if(Array.isArray(r.data))shared=r.data.map(x=>Object.assign({id:x.id,shared:true},x.data||{}))}catch(e){}
  try{const r=await sb.rpc("community_prices");if(Array.isArray(r.data))community=r.data}catch(e){}
  // v188: official packshots for everyone (a new friend has no "products" rows of their own)
- let cphotos=[];try{const r=await sb.rpc("community_photos");if(Array.isArray(r.data))cphotos=r.data}catch(e){}
+ try{const r=await sb.rpc("community_photos");if(Array.isArray(r.data))cphotos=r.data}catch(e){}
  return {by,set,shared,community,cphotos}}
 function model(R){
  const {by,set}=R,prof=set.profile||{},cards=set.cards||{},plan=(set.plan||{}).items||{};
@@ -227,7 +233,7 @@ function model(R){
 // ---------- page pieces ----------
 const sec=(h,b)=>`<div class="sec"><h4>${h}</h4>${b}</div>`;
 const tiles=a=>`<div class="tiles">${a.map(([l,v,c])=>`<div class="tile"><small>${l}</small><b style="${c?"color:"+c:""}">${v}</b></div>`).join("")}</div>`;
-const xrows=(a,lab)=>a.map(x=>`<div class="r xr" data-xid="${esc(x.id)}" role="button"><span>${lab?lab(x):nm(x.cat)}${x.note?` <small class="ds">${esc(x.note)}</small>`:""}</span><b>${M(x.amount)}</b><span class="xpen" aria-label="${tx("Edit","تعديل")}">${PH("pencil-simple")}</span></div>`).join("");
+const xrows=(a,lab)=>a.map(x=>html`<div class="r xr" data-xid="${x.id}" role="button"><span>${lab?html.raw(lab(x)):nm(x.cat)}${x.note?html` <small class="ds">${x.note}</small>`:""}</span><b>${html.raw(M(x.amount))}</b><span class="xpen" aria-label="${tx("Edit","تعديل")}">${html.raw(PH("pencil-simple"))}</span></div>`).join("");
 const rows=(a)=>a.map(([n,v,c])=>`<div class="r"><span>${n}</span><b style="${c?"color:"+c:""}">${v}</b></div>`).join("");
 const dig=(head,l2,l3)=>`<div class="bg dg" data-lv="0"><div class="r dh">${head}<span class="chev">›</span></div><div class="lv l2"><div class="pad">${l2}${l3?`<div class="more">${tx("Tap for more","اضغط للمزيد")}</div>`:""}</div></div><div class="lv l3"><div>${l3||""}</div></div></div>`;
 const r2=a=>a.map(([n,v,p,c])=>`<div class="r2"><span>${n}</span>${p!=null?`<span class="bar"><i style="width:${Math.min(1,p)*100}%;${c?"background:"+c:""}"></i></span>`:"<span></span>"}<b>${v}</b></div>`).join("");
@@ -306,7 +312,7 @@ const monName=mon=>{const [y,mm]=mon.split("-").map(Number);return new Date(y,mm
 const prevMon=mon=>{const [y,mm]=mon.split("-").map(Number),d=new Date(y,mm-2,15);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 function monCats(m,mon){const sp={};m.ex.filter(x=>x.date.startsWith(mon)).forEach(x=>sp[x.cat]=(sp[x.cat]||0)+x.amount);return Object.entries(sp).sort((a,b)=>b[1]-a[1])}
 function ringFor(m,mon,left){const cur=mon==m.mon,cats=monCats(m,mon),tot=cats.reduce((a,x)=>a+x[1],0),[y,mm]=mon.split("-").map(Number),days=cur?new Date().getDate():new Date(y,mm,0).getDate(),
-  first=m.ex.reduce((a,x)=>x.date<a?x.date:a,m.mon+"-99").slice(0,7),pm=prevMon(mon),hasPrev=pm>=first;
+  first=m.ex.reduce((a,x)=>x.date<a?x.date:a,m.mon+"-99").slice(0,7),pm=prevMon(mon),hasPrev=pm>=first||(window._WD&&_WD.partial());
  const nav=`<div class="mnav"><button data-mnav="${pm}" ${hasPrev?"":"disabled"} aria-label="${tx("Earlier month","الشهر اللي قبل")}">${PH("caret-left")}<span>${hasPrev?monName(pm):""}</span></button><h4>${cur?tx("This month","هالشهر"):monName(mon)}</h4>${cur?`<span class="mnsp"></span>`:`<button data-mnav="${(()=>{const [a,b]=mon.split("-").map(Number),d=new Date(a,b,15);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")})()}" class="mnext"><span>${tx("Next","التالي")}</span>${PH("caret-right")}</button>`}</div>`;
  if(!tot)return nav+`<div class="empty">${tx("No costs this month","ما فيه مصاريف هالشهر")}</div>`;
  const top=cats.slice(0,6),rest=cats.slice(6),seg=top.map(([k,v])=>({k,n:nm(k),v})).concat(rest.length?[{k:"_other",n:tx("Other","أخرى"),v:rest.reduce((a,x)=>a+x[1],0)}]:[]),R=78,L=2*Math.PI*R;let acc=0;
@@ -877,7 +883,7 @@ function start(m,soft){
       try{await put("bills",billId,{store,date:r.date,total:r.total||0,name:String(f.name||"Bill").slice(0,100),createdAt:Date.now()});
        for(const c of out.querySelectorAll(".bit input:checked")){const x=items[+c.dataset.i],k=keyOf(x);if(have.has((k+"|"+x.price.toFixed(2)+"|"+store).toLowerCase()))continue;await put("prices",newId(),Object.assign({item:x.item,price:x.price,store,size:x.size,date:r.date,billId,createdAt:Date.now()},x.lk?{lk:x.lk}:{}));ok++}
        await put("bills",billId,{store,date:r.date,total:r.total||0,name:String(f.name||"Bill").slice(0,100),added:ok,createdAt:Date.now(),read:rd,skipped:[...out.querySelectorAll(".bit input:not(:checked)")].map(c=>+c.dataset.i)});
-       close();toast(tx(`Saved ${ok} prices from ${store||"the bill"}`,`انحفظ ${ok} سعر من ${store||"الفاتورة"}`));reload()}catch(e){b.disabled=false;toast(tx("Couldn't save","ما انحفظ"))}}}
+       close();toast(tx(`Saved ${ok} prices from ${esc(store||"the bill")}`,`انحفظ ${ok} سعر من ${esc(store||"الفاتورة")}`));reload()}catch(e){b.disabled=false;toast(tx("Couldn't save","ما انحفظ"))}}}
     catch(e){out.innerHTML=`<div class="empty">${e&&e.code=="rate_limited"?tx("Too many requests. Wait a minute and try again.","طلبات كثيرة. انتظر دقيقة وجرّب."):tx("Couldn't read this bill. Try again.","ما قدرت أقرأ الفاتورة. جرّب مرة ثانية.")}</div>`;sh.querySelector(".pick").style.display=""}})}),
   ()=>show(AMB,`<h3><span style="color:#B45309;line-height:0">${PH("fire")}</span>${tx("New hunt","صيد جديد")}</h3><input class="txt" id="hq" placeholder="${tx("What are you looking for?","وش تدور؟")}"><div class="chips hch"></div><button class="go" id="hs">${tx("Start hunting","ابدأ الصيد")}</button>`,()=>{
    const q=document.getElementById("hq"),b=document.getElementById("hs"),hc=sh.querySelector(".hch");setTimeout(()=>q.focus(),350);
@@ -1186,7 +1192,7 @@ ${q}`;
    document.getElementById("sq").onclick=()=>{close();setTimeout(()=>wobSetup(true),350)};
    {const c=document.getElementById("sdelc");document.getElementById("sdel").onclick=()=>{sb.auth.getSession().then(({data})=>{const e=data&&data.session&&data.session.user&&data.session.user.email;const m=document.getElementById("sdelm");if(m)m.textContent=e||""}).catch(()=>{});c.hidden=false;c.scrollIntoView({block:"nearest",behavior:"smooth"})};document.getElementById("sdeln").onclick=()=>{c.hidden=true};
     const y=document.getElementById("sdely");y.onclick=async()=>{if(y.disabled)return;y.disabled=true;y.textContent=tx("Deleting…","جاري الحذف…");try{try{await Promise.race([PUSH.off(),new Promise(r=>setTimeout(r,1500))])}catch(e){}if(await delAccount()){c.innerHTML=`<b style="display:block;color:#DC2626;margin-bottom:4px">${tx("Login not removed","ما انحذف تسجيل الدخول")}</b>${tx("Your data was deleted, but your login couldn't be removed. Try again later.","انحذفت بياناتك، بس ما قدرنا نحذف تسجيل الدخول. جرّب مرة ثانية بعدين.")}<button id="sdelok" style="display:block;width:100%;height:40px;margin-top:10px;border:0;border-radius:10px;background:#fff;color:#0F172A;font:600 14px inherit;font-family:inherit">${tx("OK","تمام")}</button>`;document.getElementById("sdelok").onclick=()=>location.replace(location.pathname);return}location.replace(location.pathname)}catch(e){y.disabled=false;y.textContent=tx("Couldn't delete. Try again","ما انحذف. جرّب مرة ثانية")}}}
-   document.getElementById("sout").onclick=async()=>{try{localStorage.removeItem("w-cache");try{await Promise.race([PUSH.off(),new Promise(r=>setTimeout(r,1500))])}catch(e){}await sb.auth.signOut()}catch(e){}location.reload()}})};
+   document.getElementById("sout").onclick=async()=>{try{localStorage.removeItem("w-cache");try{await WD.clear()}catch(e){}try{await Promise.race([PUSH.off(),new Promise(r=>setTimeout(r,1500))])}catch(e){}await sb.auth.signOut()}catch(e){}location.reload()}})};
  // ---- v216 first step: after setup (and the tour), ONE ask: add the first expense, by hand or by bank messages. Only while no expense exists ----
  const afterSetup=()=>{if(!firstStepOn(m.ex))return smsGuide(1);show(ACC.e,`<h3><span style="color:${ACC.e};line-height:0">${PH("plus-circle")}</span>${tx("Add your first expense","أضف أول مصروف")}</h3><p class="ds" style="margin:-4px 0 14px">${tx("One expense is enough to start. Your day and your month come alive from here.","مصروف واحد يكفي للبداية. يومك وشهرك يبدأون من هنا.")}</p><button class="go" id="fs1">${tx("Add it by hand (30 seconds)","أضفه بيدك (30 ثانية)")}</button><button class="go" id="fs2" style="background:#EEF2F7;color:${NAVY}">${tx("Connect bank messages (1 min)","اربط رسائل البنك (دقيقة)")}</button>`,()=>{
   document.getElementById("fs1").onclick=()=>{close();setTimeout(()=>window._ACT&&window._ACT[0](),350)};document.getElementById("fs2").onclick=()=>{close();setTimeout(()=>smsGuide(1),350)}})};
@@ -1207,7 +1213,10 @@ ${q}`;
 
  { const ec=document.querySelector('.card[data-k="e"]');ec.addEventListener("click",ev=>{const b=ev.target.closest("[data-mnav]");if(!b||!OK)return;ev.stopPropagation();const box=ec.querySelector(".ringsec"),mon=b.dataset.mnav,
    dPl=m.items.filter(i=>i.g=="Living"||i.g=="Personal").reduce((a,i)=>a+m.planOf(i.k),0),dSp=m.items.filter(i=>i.g=="Living"||i.g=="Personal").reduce((a,i)=>a+(m.spent[i.k]||0),0);
-   box.innerHTML=ringFor(m,mon,dPl?Math.max(0,dPl-dSp):null);box.animate([{opacity:.2},{opacity:1}],{duration:260})},true); }
+   const go=()=>{box.innerHTML=ringFor(m,mon,dPl?Math.max(0,dPl-dSp):null);box.animate([{opacity:.2},{opacity:1}],{duration:260})};
+   const f0=m.ex.reduce((q,x)=>x.date<q?x.date:q,m.mon+"-99").slice(0,7);
+   if(WD.partial()&&mon<f0){ // v217: going back past the loaded 12 months: fetch the older rows now and add them to this view
+    WD.older().then(rs=>{rs.forEach(r=>{const x=Object.assign({id:r.id},r.data||{});if(r.coll=="expenses")m.ex.push({id:x.id,date:String(x.date||""),amount:+x.amount||0,cat:String(x.cat||"flex"),note:String(x.note||""),createdAt:+x.createdAt||0});else if(r.coll=="income")m.inc.push({id:x.id,src:String(x.src||""),amount:+x.amount||0,date:String(x.date||""),type:String(x.type||""),note:String(x.note||""),createdAt:+x.createdAt||0})});m.ex.sort((p,q)=>q.date.localeCompare(p.date)||q.createdAt-p.createdAt)}).catch(e=>wlog("older rows",e)).then(go)}else go()},true); }
 
 }
 // ---------- first-time questions: real examples to ask about, and saving the answers ----------
@@ -1238,6 +1247,9 @@ async function wobCache(){try{saveCache(await load())}catch(e){try{localStorage.
 // ---------- data kept on the phone (so the app opens without a loading screen) ----------
 let CUID="";
 function readCache(uid){try{const c=JSON.parse(localStorage.getItem("w-cache")||"null");if(c&&c.uid==uid&&c.R&&c.R.by){CUID=uid;return c.R}}catch(e){}CUID=uid;return null}
+// v217: when the app comes back to the front / gets focus / gets its connection back: send waiting saves, and redraw if another device changed something
+let _wr=0;async function wdResume(force){if(!CUID)return;if(!force&&Date.now()-_wr<3000)return;_wr=Date.now();try{const n=await WD.flush();if(n||await WD.changed()){const R=await load();saveCache(R);softApply(R)}}catch(e){wlog("resume",e)}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")wdResume()});window.addEventListener("focus",()=>wdResume());window.addEventListener("online",()=>wdResume(true));
 function saveCache(R,uid){uid=uid||CUID;try{const t=JSON.stringify({uid,R,at:Date.now()});if(t.length<3.5e6)localStorage.setItem("w-cache",t);else localStorage.removeItem("w-cache")}catch(e){try{localStorage.removeItem("w-cache")}catch(_){}}}
 // fresh data arrived: redraw in place, but never while a sheet is open (he may be typing)
 function softApply(R){const sh=document.getElementById("sheet");if(sh&&sh.classList.contains("on")){setTimeout(()=>softApply(R),1000);return}
@@ -1298,8 +1310,8 @@ const resetScreen=ses=>{const P=location.pathname.includes('/new/')?'../':'';
  window._tourEnd=()=>prog(null,"tour_at");
  // open straight away from the last data saved on this phone, then refresh quietly (Beshr 2026-11-24: no loading screen)
  const uid=data.session.user&&data.session.user.id,c=readCache(uid);
- if(c){start(model(c));try{const R=await load();saveCache(R,uid);prog(R.set);if(JSON.stringify(R)!=JSON.stringify(c))softApply(R)}catch(e){}window.__spReady=1;smsGo();PUSH.sync().catch(()=>{});if(location.hash=="#friends")setTimeout(()=>window._friends(),600);return}
+ if(c){start(model(c));try{const R=await load();saveCache(R,uid);prog(R.set);if(JSON.stringify(R)!=JSON.stringify(c))softApply(R);WD.init().then(n=>{if(n)wdResume(true)}).catch(e=>wlog("queue",e))}catch(e){wlog("load",e)}window.__spReady=1;smsGo();PUSH.sync().catch(()=>{});if(location.hash=="#friends")setTimeout(()=>window._friends(),600);return}
  gate(`<span class="think" style="justify-content:center"><i></i>${tx("Loading your data","أحمّل بياناتك")}</span>`);
- const R=await load();saveCache(R,uid);prog(R.set);const m=model(R);document.getElementById("gate").remove();start(m);if(location.hash=="#friends")setTimeout(()=>window._friends(),600);window.__spReady=1;smsGo();PUSH.sync().catch(()=>{})}
+ const R=await load();saveCache(R,uid);WD.init().then(n=>{if(n)wdResume(true)}).catch(e=>wlog("queue",e));prog(R.set);const m=model(R);document.getElementById("gate").remove();start(m);if(location.hash=="#friends")setTimeout(()=>window._friends(),600);window.__spReady=1;smsGo();PUSH.sync().catch(()=>{})}
  catch(e){window.__spReady=1;gate(`${tx("Couldn't load your data. Check your connection and reload.","ما قدرت أحمّل بياناتك. تأكد من الاتصال وحدّث الصفحة.")}<br><small style="color:${G}">${esc(e&&e.message||e)}</small>`)}})();
 })();
