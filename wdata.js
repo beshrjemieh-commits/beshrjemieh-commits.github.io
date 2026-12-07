@@ -27,8 +27,10 @@
       async put(s, k, v){ const d = await idb(); if(!d){ mem[s].set(k, v); return; } return new Promise(r => { try{ const t = d.transaction(s, "readwrite"); t.objectStore(s).put(v, k); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); },
       async del(s, k){ const d = await idb(); if(!d){ mem[s].delete(k); return; } return new Promise(r => { try{ const t = d.transaction(s, "readwrite"); t.objectStore(s).delete(k); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); },
       async all(s){ const d = await idb(); if(!d) return [...mem[s].entries()]; return new Promise(r => { try{ const o = d.transaction(s).objectStore(s), ks = o.getAllKeys(); ks.onsuccess = () => { const vs = o.getAll(); vs.onsuccess = () => r(ks.result.map((k, i) => [k, vs.result[i]])); vs.onerror = () => r([]); }; ks.onerror = () => r([]); }catch(e){ r([]); } }); },
-      async clear(){ mem.snap.clear(); mem.queue.clear(); const d = await idb(); if(!d) return; return new Promise(r => { try{ const t = d.transaction(["snap", "queue"], "readwrite"); t.objectStore("snap").clear(); t.objectStore("queue").clear(); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); }
+      async clear(){ mem.snap.clear(); mem.queue.clear(); await dropOld(); const d = await idb(); if(!d) return; return new Promise(r => { try{ const t = d.transaction(["snap", "queue"], "readwrite"); t.objectStore("snap").clear(); t.objectStore("queue").clear(); t.oncomplete = t.onerror = t.onabort = () => r(); }catch(e){ r(); } }); }
     };
+    // shared phone: signing out of the main app also deletes the old app's offline store (shim.js: "wallet-data")
+    const dropOld = () => new Promise(r => { try{ const q = indexedDB.deleteDatabase("wallet-data"); q.onsuccess = q.onerror = q.onblocked = () => r(); }catch(e){ r(); } });
     const pendingChanged = () => { root.__pendingWrites = queue.length; try{ root.dispatchEvent(new CustomEvent("wallet-sync", {detail: {pending: queue.length}})); }catch(e){} };
 
     /* ---- reading ---- */

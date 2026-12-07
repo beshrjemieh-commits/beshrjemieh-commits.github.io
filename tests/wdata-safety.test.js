@@ -72,5 +72,12 @@ const J = x => JSON.parse(JSON.stringify(x));
   // 6. e.js: sign-out wipe is not undone by a pending snapshot timer
   { const srv = makeServer(); srv.set("goals", "g", {name: "T"}); const A = dev(srv, "e"); await A.W.rows(["goals"]); await A.W.clear(); await new Promise(r => setTimeout(r, 1700));
     const B = dev(srv, "e"); srv.offline = true; let thrown = false; try{ await B.W.rows(["goals"]); }catch(e){ thrown = true; } srv.offline = false; ok(thrown, "after sign-out nothing is left to read offline"); }
+  // 7. shared phone: sign-out in the main app also empties the old app's offline stores (queue + cache), and the old app's sign-out does the reverse
+  { const put = (db, st, k, v) => new Promise(r => { const q = indexedDB.open(db, 1); q.onupgradeneeded = () => { q.result.createObjectStore("snap"); q.result.createObjectStore("queue"); }; q.onsuccess = () => { const tx = q.result.transaction(st, "readwrite"); tx.objectStore(st).put(v, k); tx.oncomplete = () => r(); }; });
+    await put("wallet-data", "queue", 1, {coll: "expenses", id: "x", kind: "set", data: {amount: 1}, uid: "first"}); await put("wallet-data", "snap", "first/expenses", {rows: [["x", {amount: 1}, null]]}); await put("wallet-main", "snap", "first", {rows: []});
+    ok(indexedDB._dbs["wallet-data"] && indexedDB._dbs["wallet-main"], "both stores exist before sign-out");
+    await dev(makeServer(), "first").W.clear();
+    ok(!indexedDB._dbs["wallet-data"] && !(indexedDB._dbs["wallet-main"] && indexedDB._dbs["wallet-main"].snap.size), "main-app sign-out leaves nothing of the first user in either store");
+    const fs = require("fs"), shim = fs.readFileSync(__dirname + "/../shim.js", "utf8"); ok(/deleteDatabase\("wallet-main"\)/.test(shim), "old-app sign-out also clears the main app's store"); }
   console.log("ok - wdata safety fixes (" + n + " checks)");
 })().catch(e => { console.error(e); process.exit(1); });
