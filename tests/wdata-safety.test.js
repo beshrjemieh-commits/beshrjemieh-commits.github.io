@@ -79,5 +79,46 @@ const J = x => JSON.parse(JSON.stringify(x));
     await dev(makeServer(), "first").W.clear();
     ok(!indexedDB._dbs["wallet-data"] && !(indexedDB._dbs["wallet-main"] && indexedDB._dbs["wallet-main"].snap.size), "main-app sign-out leaves nothing of the first user in either store");
     const fs = require("fs"), shim = fs.readFileSync(__dirname + "/../shim.js", "utf8"); ok(/deleteDatabase\("wallet-main"\)/.test(shim), "old-app sign-out also clears the main app's store"); }
+  // 8. Re-check 2 (r2.js n2..n6)
+  { const prof = r => J(r.rows.find(x => x.id === "profile").data);
+    // n2: a refresh deferred while a sheet was open must not put an older screen back after the save
+    { const s = makeServer(); s.set("settings", "profile", {name: "A", income: 9000, payday: 27}); const A = dev(s, "n2a"), B = dev(s, "n2b");
+      await A.W.rows(C); await B.W.rows(C); await B.W.put("settings", "profile", {name: "A", income: 9000, payday: 25});
+      const R1 = await A.W.rows(C, {peek: true});                                  // resume with a sheet open: softApply(R1) waits
+      await A.W.put("settings", "profile", {name: "A", income: 9500, payday: 25}); // he saves the sheet
+      const R2 = await A.W.rows(C);                                                // reload() commits R2 and redraws
+      ok(A.W.isStale(R1.gen) === true && A.W.commit(R1.gen) === false, "the waiting older load is refused");
+      let screen = prof(R2); if(A.W.commit(R1.gen) !== false) screen = prof(R1);  // what the app would show
+      await A.W.put("settings", "profile", Object.assign({}, screen, {name: "Beshr"}));
+      ok(srvIncome(s) === 9500, "own saved income 9500 kept after the stale refresh is dropped"); }
+    function srvIncome(s){ return s.get("settings", "profile").data.income; }
+    // n3: offline edit (55), back online, a second edit (60) before the replay: the newer one wins
+    { const s = makeServer(); s.set("expenses", "x1", {date: "2026-12-05", amount: 50, cat: "food"}); const A = dev(s, "n3");
+      await A.W.rows(C); s.offline = true; await A.W.put("expenses", "x1", {date: "2026-12-05", amount: 55, cat: "food"}); s.offline = false;
+      await A.W.put("expenses", "x1", {date: "2026-12-05", amount: 60, cat: "food"}); await A.W.flush();
+      ok(s.get("expenses", "x1").data.amount === 60 && A.W.pending() === 0, "newer online edit (60) survives the older queued edit (55)"); }
+    // N2: a queued offline edit replayed later does not overwrite a newer edit of the same field made on another device
+    { const s = makeServer(); s.set("expenses", "x1", {date: "2026-12-05", amount: 50, cat: "food", note: ""}); const A = dev(s, "n2q"), B = dev(s, "n2qb");
+      await A.W.rows(C); s.offline = true; await A.W.put("expenses", "x1", {date: "2026-12-05", amount: 55, cat: "fuel", note: ""}); s.offline = false;
+      await B.W.rows(C); await new Promise(r => setTimeout(r, 5)); await B.W.put("expenses", "x1", {date: "2026-12-05", amount: 70, cat: "food", note: "B"});   // newer, other phone
+      await A.W.flush(); const x = s.get("expenses", "x1").data;
+      ok(x.amount === 70 && x.cat === "fuel" && x.note === "B", "same field: newer edit kept; fields only I changed (cat) and only they changed (note) both survive");
+      ok(A.notes.some(m => /newer value for: amount/.test(m)), "note names the field where the newer value was kept");
+      // an offline edit that is NEWER than the other phone's edit still wins its field
+      const s2 = makeServer(); s2.set("expenses", "y", {date: "2026-12-05", amount: 50}, "2020-01-01T00:00:00.000Z"); const P = dev(s2, "n2p"); await P.W.rows(C); s2.offline = true; await P.W.put("expenses", "y", {date: "2026-12-05", amount: 55}); s2.offline = false;
+      s2.set("expenses", "y", {date: "2026-12-05", amount: 70}, "2020-06-01T00:00:00.000Z"); await P.W.flush(); ok(s2.get("expenses", "y").data.amount === 55, "queued edit newer than the other phone's wins its field"); }
+    // n4: I delete a plan item the other phone edited: theirs stays and the note says so
+    { const s = makeServer(); s.set("settings", "plan", {items: {food: {plan: 1000}, fuel: {plan: 400}}}); const A = dev(s, "n4a"), B = dev(s, "n4b"); await A.W.rows(["settings"]); await B.W.rows(["settings"]);
+      await B.W.put("settings", "plan", {items: {food: {plan: 1000}, fuel: {plan: 600}}}); await A.W.put("settings", "plan", {items: {food: {plan: 1000}}});
+      ok(A.notes.some(m => /fuel/.test(m)), "delete vs edit is named in the note"); }
+    // n5: I reorder a list, the other phone adds: my order and their addition both kept
+    { const s = makeServer(); s.set("settings", "shop", {keys: ["a", "b", "c"]}); const A = dev(s, "n5a"), B = dev(s, "n5b"); await A.W.rows(["settings"]); await B.W.rows(["settings"]);
+      await B.W.put("settings", "shop", {keys: ["a", "b", "c", "d"]}); await A.W.put("settings", "shop", {keys: ["b", "c", "a"]});
+      assert.deepStrictEqual(J(s.get("settings", "shop").data.keys), ["b", "c", "a", "d"]); n++; }
+    // n6: two offline edits of one row coalesce and merge with the other phone's change
+    { const s = makeServer(); s.set("expenses", "x2", {date: "2026-12-05", amount: 50, cat: "food", note: ""}); const A = dev(s, "n6a"), B = dev(s, "n6b");
+      await A.W.rows(C); s.offline = true; await A.W.put("expenses", "x2", {date: "2026-12-05", amount: 55, cat: "food", note: ""}); await A.W.put("expenses", "x2", {date: "2026-12-05", amount: 56, cat: "food", note: ""}); s.offline = false;
+      await B.W.rows(C); await B.W.put("expenses", "x2", {date: "2026-12-05", amount: 50, cat: "fuel", note: "B"}); await A.W.flush();
+      const x = s.get("expenses", "x2").data; ok(x.amount === 56 && x.cat === "fuel" && A.W.pending() === 0, "coalesced edits merge"); } }
   console.log("ok - wdata safety fixes (" + n + " checks)");
 })().catch(e => { console.error(e); process.exit(1); });

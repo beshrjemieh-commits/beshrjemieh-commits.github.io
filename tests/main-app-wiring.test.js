@@ -18,6 +18,6 @@ ok(/\.\.\/safe\.js\?v=217.*\.\.\/wdata\.js\?v=217.*app\.js/.test(nidx), "new/ind
 ok(/"wdata\.js"/.test(sw) && /"safe\.js"/.test(sw), "wdata.js and safe.js are in the service worker SHELL");
 ok(/CACHE = "wallet-v217"/.test(sw), "still v217");
 ok(/load\(true\);softApply\(R\)/.test(app), "background reload is only peeked at; the screen adopts it in softApply");
-ok(/WD\.commit\(\);saveCache\(R\);start\(model\(R\),1\)\}\nwindow\._wobRefresh/.test(app), "softApply commits the new versions only when it redraws");
+ok(/if\(WD\.commit\(R\._g\)===false\)return;saveCache\(R\);start\(model\(R\),1\)\}\nwindow\._wobRefresh/.test(app) && /WD\.isStale\(R\._g\)/.test(app), "softApply commits only when it redraws, and drops a load older than the last one");
 ok(/m\._raw\)m\._raw\[x\.id\]=/.test(app), "older rows paged in keep all their fields for editing (_raw)");
 console.log("ok - main app wiring (" + n + " checks)");

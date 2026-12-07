@@ -181,7 +181,7 @@ const PUSH=(()=>{const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(
 window._pushAsk=()=>PUSH.chipAsk();window._pushNo=()=>PUSH.chipNo();
 async function load(peek){
  const C=["expenses","income","debts","goals","prices","products","deals","settings","smsraw","smscheck"];
- const {rows,stale}=await WD.rows(C,{peek}); // v217: expenses + income come as a 12-month window (or back to the balance starting point); older rows on demand
+ const {rows,stale,gen:G0}=await WD.rows(C,{peek}); // v217: expenses + income come as a 12-month window (or back to the balance starting point); older rows on demand
  const by={};C.forEach(c=>by[c]=[]);rows.forEach(r=>by[r.coll].push(Object.assign({id:r.id},r.data||{})));
  const set=Object.fromEntries(by.settings.map(x=>[x.id,x]));
  let shared=[],community=[],cphotos=[];
@@ -190,7 +190,7 @@ async function load(peek){
  try{const r=await sb.rpc("community_prices");if(Array.isArray(r.data))community=r.data}catch(e){}
  // v188: official packshots for everyone (a new friend has no "products" rows of their own)
  try{const r=await sb.rpc("community_photos");if(Array.isArray(r.data))cphotos=r.data}catch(e){}
- return {by,set,shared,community,cphotos}}
+ const out={by,set,shared,community,cphotos};Object.defineProperty(out,"_g",{value:G0}); /* load number, not saved in the cache */ return out}
 function model(R){
  const {by,set}=R,prof=set.profile||{},cards=set.cards||{},plan=(set.plan||{}).items||{};
  const items=ITEMS.map(i=>Object.assign({},i));(cards.added||[]).forEach(a=>{if(a&&a.k&&!items.some(i=>i.k==a.k))items.push({g:a.g||"Personal",k:a.k,s:String(a.s||a.n||"New"),custom:true})});
@@ -1252,9 +1252,9 @@ let _wr=0;async function wdResume(force){if(!CUID)return;if(!force&&Date.now()-_
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")wdResume()});window.addEventListener("focus",()=>wdResume());window.addEventListener("online",()=>wdResume(true));
 function saveCache(R,uid){uid=uid||CUID;try{const t=JSON.stringify({uid,R,at:Date.now()});if(t.length<3.5e6)localStorage.setItem("w-cache",t);else localStorage.removeItem("w-cache")}catch(e){try{localStorage.removeItem("w-cache")}catch(_){}}}
 // fresh data arrived: redraw in place, but never while a sheet is open (he may be typing)
-function softApply(R){const sh=document.getElementById("sheet");if(sh&&sh.classList.contains("on")){setTimeout(()=>softApply(R),1000);return}
+function softApply(R){if(R._g!=null&&WD.isStale(R._g))return; /* v217: an older load must never put an older screen back */const sh=document.getElementById("sheet");if(sh&&sh.classList.contains("on")){setTimeout(()=>softApply(R),1000);return}
  try{const c=OK&&document.querySelector(`.card[data-k="${OK}"]`);sessionStorage.setItem("w-ui",JSON.stringify({ok:OK,top:c?c.scrollTop:0,cw:window._cwSt?window._cwSt():null,t:Date.now()}))}catch(e){}
- WD.commit();saveCache(R);start(model(R),1)}
+ if(WD.commit(R._g)===false)return;saveCache(R);start(model(R),1)}
 window._wobRefresh=async()=>{const R=await load();saveCache(R);start(model(R),1)};
 const smsGo=()=>{if(SMS_LINK!=null&&window._smsLog){const t=SMS_LINK;SMS_LINK=null;setTimeout(()=>window._smsLog(t),300)}setTimeout(()=>window._smsAI&&window._smsAI(),1500)};
 // ---------- boot ----------

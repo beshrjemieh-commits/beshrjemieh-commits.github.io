@@ -17,7 +17,7 @@
     env = env || {}; const note = (en, ar) => { try{ env.note && env.note(en, ar); }catch(e){} };
     const uid = () => (env.uid && env.uid()) || "?";
     let meta = new Map(), base = new Map(), pending = null; const touched = new Set(), key = (c, id) => c + "/" + id;
-    let from = null, all = false, lastSync = null, queue = [], flushing = false, qn = 0, qTimer = 0, snapTimer = 0, lastRows = null, lastFull = 0;
+    let gen = 0, committed = 0, from = null, all = false, lastSync = null, queue = [], flushing = false, qn = 0, qTimer = 0, snapTimer = 0, lastRows = null, lastFull = 0;
 
     /* ---- IndexedDB (plain memory if the browser has none) ---- */
     const mem = {snap: new Map(), queue: new Map()}; let dbp = null;
@@ -61,10 +61,13 @@
     // The "adopted view" is what the screen holds. A background load is only peeked at (rows(colls, {peek:true}));
     // its versions replace the old ones when the screen really takes the new data (commit()). So a save from a screen
     // that was not redrawn is still compared against the copy that screen was built from.
-    function commit(){
-      const v = pending; if(!v) return; pending = null;
+    // commit(gen): false = this load is older than what the screen already holds (or than a newer waiting load), so do not redraw with it
+    const isStale = g => g < committed || (!!pending && g < pending.gen);
+    function commit(g){
+      if(g != null && (g < committed || (pending && g < pending.gen))) return false;
+      const v = pending; if(!v) return true; pending = null; committed = v.gen;
       touched.forEach(k => { if(meta.has(k)) { v.meta.set(k, meta.get(k)); v.base.set(k, base.get(k)); } else { v.meta.delete(k); v.base.delete(k); } }); touched.clear();
-      meta = v.meta; base = v.base; from = v.from; lastSync = v.lastSync; lastFull = v.lastFull; lastRows = v.rows; saveSnap();
+      meta = v.meta; base = v.base; from = v.from; lastSync = v.lastSync; lastFull = v.lastFull; lastRows = v.rows; saveSnap(); return true;
     }
     /* rows(colls): every row of the collections, windowed for expenses/income. Returns {rows, stale}. */
     async function rows(colls, opt){
@@ -85,10 +88,10 @@
       }
       if(stale){ from = f2; }
       else {
-        const v = {meta: new Map(), base: new Map(), from: f2, lastFull: Date.now(), rows: res, lastSync: res.reduce((a, r) => tnum(r.updated_at) > tnum(a) ? r.updated_at : a, null)};
+        const v = {gen: ++gen, meta: new Map(), base: new Map(), from: f2, lastFull: Date.now(), rows: res, lastSync: res.reduce((a, r) => tnum(r.updated_at) > tnum(a) ? r.updated_at : a, null)};
         remember(res, v.meta, v.base); pending = v; if(!(opt && opt.peek)) { touched.clear(); commit(); }
       }
-      return {rows: overlay(res.map(r => Object.assign({}, r))), stale};
+      return {rows: overlay(res.map(r => Object.assign({}, r))), stale, gen: stale ? 0 : gen};
     }
     function saveSnap(){ clearTimeout(snapTimer); snapTimer = setTimeout(() => { if(lastRows) kv.put("snap", uid(), {from, rows: lastRows}).catch(e => log("snapshot", e)); }, 1500); }
     // older expenses/income on demand: returns the rows before the window and widens it for good
@@ -112,17 +115,22 @@
        My changed fields win; fields only the other phone changed stay; lists of plain values merge as sets.
        lost[] names the fields where both phones changed the same thing (mine won). */
     const isObj = v => v && typeof v === "object" && !Array.isArray(v), isPlain = a => Array.isArray(a) && a.every(x => x == null || typeof x !== "object");
-    function merge(mine, was, fresh, lost, path){
+    function merge(mine, was, fresh, rep, path){
       path = path || ""; was = isObj(was) ? was : {}; fresh = isObj(fresh) ? fresh : {}; const out = Object.assign({}, fresh);
       Object.keys(mine).forEach(k => {
         const m = mine[k], w = was[k], f = fresh[k], p = path + k;
         if(js(m) === js(w)) return;                                   // I did not change it: keep the fresh value
         if(js(f) === js(w) || js(f) === js(m)) { out[k] = m; return; } // only I changed it
-        if(isObj(m) && isObj(f)) { out[k] = merge(m, w, f, lost, p + "."); return; }
-        if(isPlain(m) && isPlain(f) && (w === undefined || isPlain(w))) { const ww = w || [], add = m.filter(x => !ww.some(y => js(y) === js(x))), rm = ww.filter(x => !m.some(y => js(y) === js(x))); out[k] = f.filter(x => !rm.some(y => js(y) === js(x))).concat(add.filter(x => !f.some(y => js(y) === js(x)))); return; }
-        out[k] = m; lost.push(p);                                     // both changed it differently: mine wins, say so
+        if(isObj(m) && isObj(f)) { out[k] = merge(m, w, f, rep, p + "."); return; }
+        if(isPlain(m) && isPlain(f) && (w === undefined || isPlain(w))) {
+          const ww = w || [], add = m.filter(x => !ww.some(y => js(y) === js(x))), rm = ww.filter(x => !m.some(y => js(y) === js(x)));
+          if(!add.length && !rm.length) out[k] = m.filter(x => f.some(y => js(y) === js(x))).concat(f.filter(x => !m.some(y => js(y) === js(x)))); // I only reordered: my order, their additions at the end
+          else out[k] = f.filter(x => !rm.some(y => js(y) === js(x))).concat(add.filter(x => !f.some(y => js(y) === js(x))));
+          return;
+        }
+        if(rep.mineWins) { out[k] = m; rep.lost.push(p); } else rep.theirs.push(p); // both changed it differently: the newer one is kept, and we say so
       });
-      Object.keys(was).forEach(k => { if(!(k in mine) && js(fresh[k]) === js(was[k])) delete out[k]; }); // I removed it, nobody else touched it
+      Object.keys(was).forEach(k => { if(!(k in mine)){ if(js(fresh[k]) === js(was[k])) delete out[k]; else if(k in fresh) rep.theirs.push(path + k); } }); // I removed it: gone, unless the other phone changed it meanwhile (then theirs stays, named)
       return out;
     }
     async function enqueue(op){
@@ -135,7 +143,10 @@
     }
     const netErr = () => { const x = new Error("offline"); x.net = true; return x; };
     async function put(coll, id, data, o){
-      await qready(); o = o || {}; const k = key(coll, id), known = "known" in o ? o.known : (meta.has(k) ? meta.get(k) : undefined), ts = new Date().toISOString(); let res; touched.add(k);
+      await qready(); o = o || {};
+      if(!o.replay && queue.some(q => q.coll === coll && q.id === id) && !flushing) await flush().catch(() => {});
+      /* an older waiting save of this row goes first, so it cannot land on top of this one later */
+      const k = key(coll, id), known = "known" in o ? o.known : (meta.has(k) ? meta.get(k) : undefined), ts = new Date().toISOString(); let res; touched.add(k);
       data = clone(data);
       if(known === undefined) res = await sb.from("app_docs").upsert({coll, id, data, updated_at: ts}, {onConflict: "user_id,coll,id"}).select("updated_at");
       else { let q = sb.from("app_docs").update({data, updated_at: ts}).eq("coll", coll).eq("id", id); q = known === null ? q.is("updated_at", null) : q.eq("updated_at", known); res = await q.select("updated_at"); }
@@ -155,8 +166,10 @@
       if(!row){ meta.delete(k); base.delete(k); note("This was deleted on another device.", "انحذف من جهاز ثاني."); env.conflict && env.conflict(); throw Object.assign(new Error("deleted elsewhere"), {code: "conflict"}); }
       const was = JSON.parse((o.base != null ? o.base : base.get(k)) || "{}"); meta.set(k, row.updated_at || null); base.set(k, js(row.data || {})); touched.add(k);
       if(o.again){ note("Changed on another device, reloaded. Please try again.", "تغيّر من جهاز ثاني وانعاد تحميله. جرّب مرة ثانية."); env.conflict && env.conflict(); throw Object.assign(new Error("changed on another device"), {code: "conflict"}); }
-      const lost = [], merged = merge(mine, was, row.data || {}, lost);
-      if(lost.length) note("Changed on another device and here. Yours was kept for: " + lost.slice(0, 3).join(", "), "تغيّر هنا وعلى جهاز ثاني. انحفظ تعديلك في: " + lost.slice(0, 3).join("، "));
+      // a save replayed later (it waited offline) loses a same-field clash to a newer edit made on another device
+      const rep = {lost: [], theirs: [], mineWins: !(o.opAt && tnum(row.updated_at) > o.opAt)}, merged = merge(mine, was, row.data || {}, rep), lost = rep.lost, th = rep.theirs;
+      if(th.length) note("Changed later on another device. Kept the newer value for: " + th.slice(0, 3).join(", "), "تغيّر لاحقًا على جهاز ثاني. انحفظت القيمة الأحدث في: " + th.slice(0, 3).join("، "));
+      else if(lost.length) note("Changed on another device and here. Yours was kept for: " + lost.slice(0, 3).join(", "), "تغيّر هنا وعلى جهاز ثاني. انحفظ تعديلك في: " + lost.slice(0, 3).join("، "));
       else note("Changed on another device, reloaded. Both changes were kept.", "تغيّر من جهاز ثاني وانعاد تحميله. انحفظ التعديلان.");
       await put(coll, id, merged, Object.assign({}, o, {again: 1, known: row.updated_at || null})); env.conflict && env.conflict();
     }
@@ -173,7 +186,7 @@
           try{
             if(op.uid && op.uid !== uid()){ /* another account's leftovers */ }
             else if(op.kind === "del") await del(op.coll, op.id, {replay: 1});
-            else await put(op.coll, op.id, op.data, {replay: 1, known: op.known, base: op.base});
+            else await put(op.coll, op.id, op.data, {replay: 1, known: op.known, base: op.base, opAt: op.n / 1000});
             done++;
           }catch(e){
             if(e && (e.net || isNet(e))) break;
@@ -187,7 +200,7 @@
     let qp = null;
     const qready = () => qp || (qp = kv.all("queue").then(a => { queue = a.map(x => x[1]).filter(o => o && o.coll && !(o.uid && o.uid !== uid())).sort((x, y) => x.n - y.n); pendingChanged(); return kv.get("snap", uid()); }).then(sn => { if(sn && sn.rows && !meta.size) remember(sn.rows, meta, base); })); // a cold start knows the versions of the last copy it showed
     async function init(){ await qready(); return queue.length ? flush() : 0; } // call after the first load, so the saves replay against fresh rows
-    return {snapNow: () => { clearTimeout(snapTimer); return lastRows ? kv.put("snap", uid(), {from, rows: lastRows}) : null; }, rows, older, changed, put, del, flush, init, clear: () => { clearTimeout(snapTimer); clearTimeout(qTimer); lastRows = null; pending = null; meta = new Map(); base = new Map(); queue = []; qp = null; return kv.clear(); }, commit, pending: () => queue.length, partial: () => !!from && !all, windowFrom: () => from};
+    return {isStale, snapNow: () => { clearTimeout(snapTimer); return lastRows ? kv.put("snap", uid(), {from, rows: lastRows}) : null; }, rows, older, changed, put, del, flush, init, clear: () => { clearTimeout(snapTimer); clearTimeout(qTimer); lastRows = null; pending = null; meta = new Map(); base = new Map(); queue = []; qp = null; return kv.clear(); }, commit, pending: () => queue.length, partial: () => !!from && !all, windowFrom: () => from};
   }
   root.WData = create; if(typeof module !== "undefined" && module.exports) module.exports = create;
 })(typeof window !== "undefined" ? window : globalThis);
