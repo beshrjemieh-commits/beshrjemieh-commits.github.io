@@ -2,10 +2,17 @@
 const fs = require("fs"), assert = require("assert"), root = __dirname + "/../";
 const app = fs.readFileSync(root + "new/app.js", "utf8"), ob = fs.readFileSync(root + "new/onboard.js", "utf8"), idx = fs.readFileSync(root + "index.html", "utf8"), sw = fs.readFileSync(root + "sw.js", "utf8");
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
-ok(/wlogic\.js\?v=218"><\/script><script src="new\/onboard\.js\?v=16"><\/script><script src="new\/app\.js\?v=105"/.test(idx), "index.html loads wlogic.js before onboard.js and app.js; ?v bumped");
+ok(/wlogic\.js\?v=218"><\/script><script src="new\/onboard\.js\?v=16"><\/script><script src="new\/app\.js\?v=106"/.test(idx), "index.html loads wlogic.js before onboard.js and app.js; ?v bumped");
 ok(/"wlogic\.js"/.test(sw) && /CACHE = "wallet-v218"/.test(sw), "wlogic.js in SHELL; cache v218");
 // 1. cheaper elsewhere
-ok(/WL\.cheaperElsewhere\(items,bs\.value,m\.community,m\.today\)/.test(app), "bill sheet asks wlogic with the shared price book (community) and today");
+ok(/WL\.cheaperElsewhere\(items,bs\.value,recent,m\.today\)/.test(app) && !/cheaperElsewhere\([^)]*m\.community/.test(app), "bill line uses only the 14-day RPC rows, never the 120-day community list");
+ok(/sb\.rpc\("community_prices_recent",\{days:14\}\)/.test(app) && /if\(r\.error\|\|!Array\.isArray\(r\.data\)\)return \[\];/.test(app) && /catch\(e\)\{return \[\]\}/.test(app), "missing RPC / error / odd answer = no rows = no line (fails closed)");
+const sql = fs.readFileSync(root + "supabase/v218-recent-prices.sql", "utf8");
+ok(/create or replace function public\.community_prices_recent\(days int default 14\)/.test(sql) && /security definer/.test(sql) && /\bstable\b/.test(sql), "SQL: new stable security definer function, days default 14");
+ok(!/\b(insert|update|delete|drop|alter|truncate)\b/i.test(sql.replace(/--.*$/gm, "")) && !/function public\.community_prices\(/.test(sql), "SQL: read-only, community_prices() untouched");
+ok(/revoke all on function public\.community_prices_recent\(int\) from public, anon;\s*grant execute on function public\.community_prices_recent\(int\) to authenticated;/.test(sql), "SQL: authenticated only");
+ok(/price_sharers\(\)/.test(sql) && /\(online\)/.test(sql) && /price_sensitive/.test(sql) && /d\.user_id <> auth\.uid\(\)/.test(sql), "SQL: same sharer, online, sensitivity, other-user filters");
+ok(/greatest\(1, least\(coalesce\(days, 14\), 120\)\)/.test(sql) && /order by lk, lower\(trim\(coalesce\(store, ''\)\)\), price asc, date desc/.test(sql), "SQL: window filter on the row date; price and date come from the same (lowest) row");
 ok(/class="bcheap" hidden/.test(app) && /bs\.oninput=cs/.test(app), "line is hidden unless there is a saving; recomputed when the store is edited");
 ok(/cheaper at <bdi>/.test(app) && /أرخص في <bdi>/.test(app), "line has EN and AR text");
 // 2. setup steps

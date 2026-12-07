@@ -44,6 +44,14 @@ r = WL.cheaperElsewhere(bill, "Panda", [row("Almarai Fresh Milk", "1 L", "Danube
 ok(r.count === 1 && r.save === 1, "an old row beside a fresh one changes nothing");
 ok(Math.abs(WL.cheaperElsewhere([{ item: "A", size: "1 L", price: 0.3 }, { item: "B", size: "1 L", price: 0.6 }], "X", [row("A", "1 L", "Y", 0.1 + 0.1, "2026-12-05"), row("B", "1 L", "Y", 0.5, "2026-12-05")], today).save - 0.2) < 1e-9, "money adds in cents (0.1 + 0.1 style sums are exact)");
 
+// old low price + fresh other price: the server (14-day window) never returns the old low row, only the fresh one; and if an old row did slip in, it must not count
+const oldLow = row("Almarai Fresh Milk", "1 L", "Danube", 4, "2026-08-10"), freshHigh = row("Almarai Fresh Milk", "1 L", "Danube", 7.9, "2026-12-05");
+ok(!WL.cheaperElsewhere(bill, "Panda", [oldLow], today), "old low price alone: no saving claimed");
+ok(!WL.cheaperElsewhere(bill, "Panda", [oldLow, freshHigh], today), "old low price + fresh dearer price: no saving claimed");
+r = WL.cheaperElsewhere(bill, "Panda", [oldLow, row("Almarai Fresh Milk", "1 L", "Danube", 6.5, "2026-12-05")], today);
+ok(r && r.save === 1 && r.days === 2, "old low price + fresh cheaper price: only the fresh price counts (saves 1, not 3.5)");
+ok(!WL.cheaperElsewhere(bill, "Panda", [row("Almarai Fresh Milk", "1 L", "Danube", 6, "2026-12")], today), "month-only date (YYYY-MM, as community_prices gives) is never accepted");
+
 // ---- 2. statement matching ----
 const ex = [{ id: "a", date: "2026-11-10", amount: 45.5 }, { id: "b", date: "2026-11-12", amount: 20 }, { id: "c", date: "2026-11-20", amount: 99.99 }];
 const m1 = WL.matchStatement([{ date: "2026-11-10", amount: 45.5, desc: "Panda" }, { date: "2026-11-15", amount: 12, desc: "Cafe" }], ex);
