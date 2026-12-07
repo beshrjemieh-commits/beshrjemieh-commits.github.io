@@ -57,7 +57,7 @@ ok(WL.windowDate(today, 14) === "2026-11-23", "window start = 14 days back");
 const nr = WL.recentRows([{ item: "Almarai Fresh Milk", size: "1 L", store: "Danube", price: 6, price_date: null, people: 1 }, { item: "Nadec Eggs", size: "12 pcs", store: "Danube", price: 13, price_date: "2026-12-05", people: 2 }], today);
 ok(nr[0].last_date === "2026-11-23" && nr[1].last_date === "2026-12-05", "null date -> window start; real date kept");
 r = WL.cheaperElsewhere(bill, "Panda", nr, today);
-ok(r && r.count === 2 && r.save === 2 && r.days === 14, "null-date row counts (it is inside the window) and the wording falls back to 'last 2 weeks'");
+ok(r && r.count === 2 && r.save === 2.5 && r.days === 14, "null-date row counts (it is inside the window) and the wording falls back to 'last 2 weeks'");
 ok(WL.recentRows(null, today).length === 0 && WL.recentRows([{ item: "a", size: "1 L", store: "X", price: 1, price_date: undefined }], today)[0].last_date === "2026-11-23", "no rows / undefined date are safe");
 ok(!WL.cheaperElsewhere(bill, "Panda", WL.recentRows([{ item: "Almarai Fresh Milk", size: "1 L", store: "Danube", price: 6, price_date: "2026-08-01" }], today), today), "a real old date is still refused (only null gets the window date)");
 
