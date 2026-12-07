@@ -135,9 +135,9 @@
     }
     async function enqueue(op){
       const k = key(op.coll, op.id), prev = queue.find(o => o.coll === op.coll && o.id === op.id);
-      if(prev){ prev.kind = op.kind; prev.data = op.data; await kv.put("queue", prev.n, prev).catch(e => log("queue", e)); pendingChanged(); note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت."); return; } // keeps the first save's versions
+      if(prev){ prev.kind = op.kind; prev.data = op.data; prev.at = Date.now(); /* the combined save is as new as its latest edit */ await kv.put("queue", prev.n, prev).catch(e => log("queue", e)); pendingChanged(); note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت."); return; } // keeps the first save's versions
       op.known = meta.has(k) ? meta.get(k) : undefined; op.base = base.get(k);    // the versions this save was made from: replay must compare against these, even after a restart
-      op.n = Date.now() * 1000 + (qn++ % 1000); op.uid = uid(); queue.push(op); await kv.put("queue", op.n, op).catch(e => log("queue", e));
+      op.at = Date.now(); op.n = op.at * 1000 + (qn++ % 1000); op.uid = uid(); queue.push(op); await kv.put("queue", op.n, op).catch(e => log("queue", e));
       pendingChanged(); clearTimeout(qTimer); qTimer = setTimeout(() => flush(), 30000);
       note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت.");
     }
@@ -186,7 +186,7 @@
           try{
             if(op.uid && op.uid !== uid()){ /* another account's leftovers */ }
             else if(op.kind === "del") await del(op.coll, op.id, {replay: 1});
-            else await put(op.coll, op.id, op.data, {replay: 1, known: op.known, base: op.base, opAt: op.n / 1000});
+            else await put(op.coll, op.id, op.data, {replay: 1, known: op.known, base: op.base, opAt: op.at || op.n / 1000});
             done++;
           }catch(e){
             if(e && (e.net || isNet(e))) break;

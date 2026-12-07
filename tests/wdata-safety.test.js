@@ -120,5 +120,12 @@ const J = x => JSON.parse(JSON.stringify(x));
       await A.W.rows(C); s.offline = true; await A.W.put("expenses", "x2", {date: "2026-12-05", amount: 55, cat: "food", note: ""}); await A.W.put("expenses", "x2", {date: "2026-12-05", amount: 56, cat: "food", note: ""}); s.offline = false;
       await B.W.rows(C); await B.W.put("expenses", "x2", {date: "2026-12-05", amount: 50, cat: "fuel", note: "B"}); await A.W.flush();
       const x = s.get("expenses", "x2").data; ok(x.amount === 56 && x.cat === "fuel" && A.W.pending() === 0, "coalesced edits merge"); } }
+  // 9. Re-check 3 (r3): two offline edits combine into one save that is as new as the LATEST edit
+  { const s = makeServer(); s.set("expenses", "z", {date: "2026-12-05", amount: 50}, "2020-01-01T00:00:00.000Z"); const A = dev(s, "r3");
+    await A.W.rows(C); s.offline = true; await A.W.put("expenses", "z", {date: "2026-12-05", amount: 55});
+    await new Promise(r => setTimeout(r, 30)); const between = new Date().toISOString(); await new Promise(r => setTimeout(r, 30));
+    await A.W.put("expenses", "z", {date: "2026-12-05", amount: 56}); s.offline = false;
+    s.set("expenses", "z", {date: "2026-12-05", amount: 70}, between);        // other phone edited between my two offline edits
+    await A.W.flush(); ok(s.get("expenses", "z").data.amount === 56 && A.W.pending() === 0, "combined save keeps the latest edit's time, so the newest edit wins over the older other-phone edit"); }
   console.log("ok - wdata safety fixes (" + n + " checks)");
 })().catch(e => { console.error(e); process.exit(1); });
