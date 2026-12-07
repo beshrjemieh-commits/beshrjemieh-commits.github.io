@@ -3,7 +3,8 @@
 -- last `days` days (default 14, 1..120) and the EXACT date of that same price row, so a fresh date can never sit beside an older low price.
 -- Same filters as community_prices(): other users only, only users who share prices, no "(online)" stores, valid positive prices,
 -- sensitive items only when 2+ people (same rule), shared product name when there is one.
--- Shows an exact date, so it is for signed-in users only (authenticated), like community_prices().
+-- Privacy: price_date is returned only when 2+ people share the product; with one person it is NULL (the price is still inside the window by construction).
+-- Signed-in users only (authenticated), like community_prices().
 create or replace function public.community_prices_recent(days int default 14)
 returns table(lk text, item text, size text, store text, price numeric, price_date text, people int)
 language sql stable security definer set search_path = public, private as $$
@@ -25,7 +26,7 @@ language sql stable security definer set search_path = public, private as $$
     select distinct on (lk, lower(trim(coalesce(store, '')))) lk, lower(trim(coalesce(store, ''))) sk, item, size, store, price, date
     from rows order by lk, lower(trim(coalesce(store, ''))), price asc, date desc
   )
-  select b.lk, coalesce(n.name, b.item), coalesce(n.size, b.size), b.store, b.price, b.date, g.people
+  select b.lk, coalesce(n.name, b.item), coalesce(n.size, b.size), b.store, b.price, case when g.people >= 2 then b.date else null end, g.people
   from g join best b on b.lk = g.lk and b.sk = g.sk
   left join product_names n on n.lk = b.lk
   where g.people >= 2 or not g.sens

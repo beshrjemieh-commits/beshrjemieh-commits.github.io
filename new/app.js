@@ -280,7 +280,7 @@ Rules: price is the price of ONE unit in SAR (if the line shows quantity 3 and 1
  return {store:norm(o.store).slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(o.date||"")?o.date:ymd(new Date()),total:parseFloat(o.total)||0,items:(Array.isArray(o.items)?o.items:[]).map(x=>({item:norm(x.item).slice(0,80),size:norm(x.size).slice(0,40),price:Math.round((parseFloat(x.price)||0)*100)/100})).filter(x=>x.item&&x.price>0)}}
 // v218 (market review 7 Dec): "cheaper elsewhere" line for a bill, and the month-end statement check. The rules live in wlogic.js (tested).
 // fresh prices only: the server gives, per product and store, the lowest price of the last 14 days with that row's own date (supabase/v218-recent-prices.sql). Missing function or any error = no rows = no line.
-const recentPrices=async()=>{try{const r=await sb.rpc("community_prices_recent",{days:14});if(r.error||!Array.isArray(r.data))return [];return r.data.map(x=>({item:x.item,size:x.size,store:x.store,price:x.price,last_date:x.price_date}))}catch(e){return []}};
+const recentPrices=async()=>{try{const r=await sb.rpc("community_prices_recent",{days:14});if(r.error||!Array.isArray(r.data))return [];return WL.recentRows(r.data,ymd(new Date()))}catch(e){return []}};
 const cheapWho=n=>AR?(n==1?"غرض واحد كان":n==2?"غرضين كانوا":n<=10?`${n} أغراض كانت`:`${n} غرض كان`):(n==1?"1 item was":`${n} items were`);
 const cheapLine=c=>{const w=c.days<=7?tx("this week","هالأسبوع"):tx("in the last 2 weeks","بآخر أسبوعين");return AR?`${cheapWho(c.count)} أرخص في <bdi>${esc(c.store)}</bdi> ${w}: وفّر ${M2(c.save)}`:`${cheapWho(c.count)} cheaper at <bdi>${esc(c.store)}</bdi> ${w}: save ${M2(c.save)}`};
 // the file is read in memory only (base64 to the ai function, quick tier); it is never saved

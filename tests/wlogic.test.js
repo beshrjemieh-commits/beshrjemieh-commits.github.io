@@ -52,6 +52,15 @@ r = WL.cheaperElsewhere(bill, "Panda", [oldLow, row("Almarai Fresh Milk", "1 L",
 ok(r && r.save === 1 && r.days === 2, "old low price + fresh cheaper price: only the fresh price counts (saves 1, not 3.5)");
 ok(!WL.cheaperElsewhere(bill, "Panda", [row("Almarai Fresh Milk", "1 L", "Danube", 6, "2026-12")], today), "month-only date (YYYY-MM, as community_prices gives) is never accepted");
 
+// null date from the server (one sharer, date hidden): inside the window by construction -> counts, dated at the window's oldest day
+ok(WL.windowDate(today, 14) === "2026-11-23", "window start = 14 days back");
+const nr = WL.recentRows([{ item: "Almarai Fresh Milk", size: "1 L", store: "Danube", price: 6, price_date: null, people: 1 }, { item: "Nadec Eggs", size: "12 pcs", store: "Danube", price: 13, price_date: "2026-12-05", people: 2 }], today);
+ok(nr[0].last_date === "2026-11-23" && nr[1].last_date === "2026-12-05", "null date -> window start; real date kept");
+r = WL.cheaperElsewhere(bill, "Panda", nr, today);
+ok(r && r.count === 2 && r.save === 2 && r.days === 14, "null-date row counts (it is inside the window) and the wording falls back to 'last 2 weeks'");
+ok(WL.recentRows(null, today).length === 0 && WL.recentRows([{ item: "a", size: "1 L", store: "X", price: 1, price_date: undefined }], today)[0].last_date === "2026-11-23", "no rows / undefined date are safe");
+ok(!WL.cheaperElsewhere(bill, "Panda", WL.recentRows([{ item: "Almarai Fresh Milk", size: "1 L", store: "Danube", price: 6, price_date: "2026-08-01" }], today), today), "a real old date is still refused (only null gets the window date)");
+
 // ---- 2. statement matching ----
 const ex = [{ id: "a", date: "2026-11-10", amount: 45.5 }, { id: "b", date: "2026-11-12", amount: 20 }, { id: "c", date: "2026-11-20", amount: 99.99 }];
 const m1 = WL.matchStatement([{ date: "2026-11-10", amount: 45.5, desc: "Panda" }, { date: "2026-11-15", amount: 12, desc: "Cafe" }], ex);

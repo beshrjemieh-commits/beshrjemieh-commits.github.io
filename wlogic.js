@@ -24,6 +24,9 @@
   // same product = same name (case and spaces ignored) AND the same readable size. No size on either side = not the same product.
   const sameProduct = (a, b) => { const ka = sizeKey(a.size), kb = sizeKey(b.size); return !!nameKey(a.item) && nameKey(a.item) == nameKey(b.item) && ka != null && ka == kb; };
   const MAX_AGE = 14; // days
+  // The server's recent-price answer hides the date when only one person shares a product (privacy); the row is then known to be inside the window, so it is dated at the window's oldest day (never fresher than it is).
+  const windowDate = (today, days) => { const t = dayNo(today); return isNaN(t) ? "" : new Date((t - (days == null ? MAX_AGE : days)) * 864e5).toISOString().slice(0, 10); };
+  const recentRows = (rows, today) => (Array.isArray(rows) ? rows : []).map(x => ({ item: x.item, size: x.size, store: x.store, price: x.price, last_date: x.price_date == null ? windowDate(today) : x.price_date }));
   const isOnline = st => /\((shared|online)\)/i.test(st || "");
   /* items: [{item,size,price}] read from the bill; store: the bill's store; community: rows {item,size,store,price,last_date} of the shared price book; today: YYYY-MM-DD.
      Returns null (show nothing) or {store, count, save, lines:[{item,size,price,other,diff}]}. Rules: same product (name + size), another store, the other price is
@@ -84,7 +87,7 @@
     return { steps, phase, count: ticked.size, total: STEPS, test, os: st.os == "android" ? "android" : "ios" };
   }
 
-  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE };
+  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows };
   root.WL = WL;
   if (typeof module !== "undefined" && module.exports) module.exports = WL;
 })(typeof window !== "undefined" ? window : globalThis);

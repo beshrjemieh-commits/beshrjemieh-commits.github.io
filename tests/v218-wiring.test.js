@@ -7,6 +7,7 @@ ok(/"wlogic\.js"/.test(sw) && /CACHE = "wallet-v218"/.test(sw), "wlogic.js in SH
 // 1. cheaper elsewhere
 ok(/WL\.cheaperElsewhere\(items,bs\.value,recent,m\.today\)/.test(app) && !/cheaperElsewhere\([^)]*m\.community/.test(app), "bill line uses only the 14-day RPC rows, never the 120-day community list");
 ok(/sb\.rpc\("community_prices_recent",\{days:14\}\)/.test(app) && /if\(r\.error\|\|!Array\.isArray\(r\.data\)\)return \[\];/.test(app) && /catch\(e\)\{return \[\]\}/.test(app), "missing RPC / error / odd answer = no rows = no line (fails closed)");
+ok(/WL\.recentRows\(r\.data,ymd\(new Date\(\)\)\)/.test(app), "RPC rows go through WL.recentRows (null date = window start)");
 const sql = fs.readFileSync(root + "supabase/v218-recent-prices.sql", "utf8");
 ok(/create or replace function public\.community_prices_recent\(days int default 14\)/.test(sql) && /security definer/.test(sql) && /\bstable\b/.test(sql), "SQL: new stable security definer function, days default 14");
 ok(!/\b(insert|update|delete|drop|alter|truncate)\b/i.test(sql.replace(/--.*$/gm, "")) && !/function public\.community_prices\(/.test(sql), "SQL: read-only, community_prices() untouched");
@@ -31,4 +32,5 @@ const rs = app.slice(app.indexOf("async function readStatement"), app.indexOf('/
 ok(!/localStorage|sessionStorage|indexedDB|\.upsert|put\(/.test(rs), "readStatement keeps nothing");
 ok(/id="sstmt"/.test(app) && /getElementById\("sstmt"\)\.onclick/.test(app), "Settings has the entry");
 ok(/فحص كشف الحساب/.test(app) && /Statement check/.test(app), "EN and AR title");
+ok(/case when g\.people >= 2 then b\.date else null end/.test(sql), "SQL: date only when 2+ people, else null");
 console.log("ok - v218 wiring (" + n + " checks)");
