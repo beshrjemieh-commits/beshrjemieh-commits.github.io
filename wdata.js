@@ -14,7 +14,7 @@
   const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 
   function create(sb, env){
-    env = env || {}; const note = (en, ar) => { try{ env.note && env.note(en, ar); }catch(e){} };
+    env = env || {}; const note = (en, ar, kind) => { try{ env.note && env.note(en, ar, kind); }catch(e){} }; // kind "offline" = repeat-prone notice (the app shows it once a minute); the rest are results of a tap and always show
     const uid = () => (env.uid && env.uid()) || "?";
     let meta = new Map(), base = new Map(), pending = null; const touched = new Set(), key = (c, id) => c + "/" + id;
     let gen = 0, committed = 0, from = null, all = false, lastSync = null, queue = [], flushing = false, qn = 0, qTimer = 0, snapTimer = 0, lastRows = null, lastFull = 0;
@@ -84,7 +84,7 @@
         const snap = isNet(e) ? await kv.get("snap", uid()) : null;
         if(!snap) throw e;
         stale = true; f2 = snap.from || null; res = snap.rows.map(r => Object.assign({}, r)); root.__stale = 1;
-        note("You are offline. Showing what was saved on this phone.", "ما فيه إنترنت. تشوف آخر بيانات انحفظت على الجوال.");
+        note("You are offline. Showing what was saved on this phone.", "ما فيه إنترنت. تشوف آخر بيانات انحفظت على الجوال.", "offline");
       }
       if(stale){ from = f2; }
       else {
@@ -135,18 +135,20 @@
     }
     async function enqueue(op){
       const k = key(op.coll, op.id), prev = queue.find(o => o.coll === op.coll && o.id === op.id);
-      if(prev){ prev.kind = op.kind; prev.data = op.data; prev.at = Date.now(); /* the combined save is as new as its latest edit */ await kv.put("queue", prev.n, prev).catch(e => log("queue", e)); pendingChanged(); note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت."); return; } // keeps the first save's versions
+      if(prev){ prev.kind = op.kind; prev.data = op.data; prev.at = Date.now(); /* the combined save is as new as its latest edit */ await kv.put("queue", prev.n, prev).catch(e => log("queue", e)); pendingChanged(); note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت.", "offline"); return; } // keeps the first save's versions
       op.known = meta.has(k) ? meta.get(k) : undefined; op.base = base.get(k);    // the versions this save was made from: replay must compare against these, even after a restart
       op.at = Date.now(); op.n = op.at * 1000 + (qn++ % 1000); op.uid = uid(); queue.push(op); await kv.put("queue", op.n, op).catch(e => log("queue", e));
       pendingChanged(); clearTimeout(qTimer); qTimer = setTimeout(() => flush(), 30000);
-      note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت.");
+      note("Saved on this phone. It will sync when you are back online.", "انحفظ على الجوال. بيتزامن لما يرجع الإنترنت.", "offline");
     }
+    // a save is always stamped later than the version it replaces (two saves in one millisecond must not look like "nothing changed")
+    const stamp = known => { let t = Date.now(); const kn = typeof known === "string" ? Date.parse(known) : NaN; if(isFinite(kn) && kn >= t) t = kn + 1; return new Date(t).toISOString(); };
     const netErr = () => { const x = new Error("offline"); x.net = true; return x; };
     async function put(coll, id, data, o){
       await qready(); o = o || {};
       if(!o.replay && queue.some(q => q.coll === coll && q.id === id) && !flushing) await flush().catch(() => {});
       /* an older waiting save of this row goes first, so it cannot land on top of this one later */
-      const k = key(coll, id), known = "known" in o ? o.known : (meta.has(k) ? meta.get(k) : undefined), ts = new Date().toISOString(); let res; touched.add(k);
+      const k = key(coll, id), known = "known" in o ? o.known : (meta.has(k) ? meta.get(k) : undefined), ts = stamp(known); let res; touched.add(k);
       data = clone(data);
       if(known === undefined) res = await sb.from("app_docs").upsert({coll, id, data, updated_at: ts}, {onConflict: "user_id,coll,id"}).select("updated_at");
       else { let q = sb.from("app_docs").update({data, updated_at: ts}).eq("coll", coll).eq("id", id); q = known === null ? q.is("updated_at", null) : q.eq("updated_at", known); res = await q.select("updated_at"); }

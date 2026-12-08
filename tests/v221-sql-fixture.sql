@@ -12,9 +12,16 @@ grant select on public.app_docs, public.sms_keys to authenticated;
 insert into private.admins values ('00000000-0000-0000-0000-0000000000aa');
 insert into private.sms_rejects(at, k, reason) values (now() - interval '1 hour', 'ab12', 'wrong key'), (now() - interval '2 days', '', 'empty key'), (now() - interval '20 days', 'zz99', 'wrong key');
 -- user 1: real message 5 h ago + a TEST CHECK row 1 min ago + key used today by the test; user 2: only a test row; user 3: nothing at all
-insert into public.sms_keys values ('00000000-0000-0000-0000-000000000001', 'k1', current_date, 4), ('00000000-0000-0000-0000-000000000002', 'k2', current_date, 1);
+insert into public.sms_keys values ('00000000-0000-0000-0000-000000000001', 'k1', current_date, 4), ('00000000-0000-0000-0000-000000000002', 'k2', current_date, 1),
+ ('00000000-0000-0000-0000-000000000004', 'k4', null, 0), ('00000000-0000-0000-0000-000000000005', 'k5', current_date, 2);
+-- user 4: no Shortcut (key never used), pasted a message once; user 5: broken Shortcut (last real row 5 days ago) but pasted a message 10 minutes ago
 insert into public.app_docs values
- ('00000000-0000-0000-0000-000000000001', 'expenses', 'sms-a', jsonb_build_object('src','sms','note','Shop','createdAt',(extract(epoch from now() - interval '5 hours')*1000)::bigint), now()),
- ('00000000-0000-0000-0000-000000000001', 'expenses', 'sms-t', jsonb_build_object('src','sms','note','TEST CHECK 1'), now() - interval '1 minute'),
+ ('00000000-0000-0000-0000-000000000001', 'expenses', 'sms-0123456789abcdef', jsonb_build_object('src','sms','note','Shop','createdAt',(extract(epoch from now() - interval '5 hours')*1000)::bigint), now()),
+ ('00000000-0000-0000-0000-000000000001', 'expenses', 'sms-fedcba9876543210', jsonb_build_object('src','sms','note','TEST CHECK 1'), now() - interval '1 minute'),
  ('00000000-0000-0000-0000-000000000002', 'expenses', 'sms-t2', jsonb_build_object('src','sms','note','TEST CHECK 2'), now()),
  ('00000000-0000-0000-0000-000000000002', 'expenses', 'manual', jsonb_build_object('note','Coffee'), now());
+insert into public.app_docs values
+ ('00000000-0000-0000-0000-000000000004', 'expenses', 'm4x9k2abcdefgh', jsonb_build_object('src','sms','note','Pasted','createdAt',(extract(epoch from now() - interval '1 hour')*1000)::bigint), now()),
+ ('00000000-0000-0000-0000-000000000005', 'expenses', 'sms-aaaaaaaaaaaaaaaa', jsonb_build_object('src','sms','note','Real','createdAt',(extract(epoch from now() - interval '5 days')*1000)::bigint), now() - interval '5 days'),
+ ('00000000-0000-0000-0000-000000000005', 'expenses', 'm4x9k2zzzzzzzz', jsonb_build_object('src','sms','note','Pasted','createdAt',(extract(epoch from now() - interval '10 minutes')*1000)::bigint), now() - interval '10 minutes'),
+ ('00000000-0000-0000-0000-000000000001', 'income', 'sms-ai-raw-1234', jsonb_build_object('src','sms','note','AI','createdAt',(extract(epoch from now() - interval '3 hours')*1000)::bigint), now() - interval '3 hours');

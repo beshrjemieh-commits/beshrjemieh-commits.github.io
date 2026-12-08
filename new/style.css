@@ -671,3 +671,4 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .smss button{flex:none;border:0;border-radius:10px;background:#92400E;color:#fff;font:600 13px "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif;padding:8px 12px;min-height:36px;cursor:pointer}
 .frh{display:flex;align-items:center;gap:6px;margin:14px 0 6px;font-size:15px;color:#0F2A4A}.frh .ph{width:18px;height:18px;color:#D97706}
 .frr{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #E2E8F0;font-size:13px;color:#0F172A}.frr b{font-weight:600;color:#B91C1C}
+.toast{width:max-content}

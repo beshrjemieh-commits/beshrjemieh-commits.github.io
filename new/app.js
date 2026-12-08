@@ -98,7 +98,7 @@ async function delAccount(){const {data:{user}}=await sb.auth.getUser();if(!user
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 // v217: saves go through the safe data layer (wdata.js): conditional on updated_at with a field-by-field merge on conflict, and an offline queue
 const wlog=(w,e)=>{try{window.walletLog?window.walletLog(w,e):console.warn(w,e)}catch(_){}};
-const WD=window._WD=window.WData(sb,{uid:()=>CUID,note:(e,a)=>{try{window._noteT?window._noteT(e,a):window._toast&&window._toast(esc(AR?a:e))}catch(_){}},conflict:()=>{try{window._rebuild&&window._rebuild()}catch(_){}}});
+const WD=window._WD=window.WData(sb,{uid:()=>CUID,note:(e,a,k)=>{try{window._noteT?window._noteT(e,a,k):window._toast&&window._toast(esc(AR?a:e))}catch(_){}},conflict:()=>{try{window._rebuild&&window._rebuild()}catch(_){}}});
 const put=(coll,id,data)=>WD.put(coll,id,data),del=(coll,id)=>WD.del(coll,id);
 // ---------- bank SMS reader (same rules as the full app) ----------
 const AR_D=t=>String(t||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/٫/g,".").replace(/٬/g,",");
@@ -827,12 +827,13 @@ function start(m,soft){
   const up=()=>{if(x0==null)return;x0=null;if(Math.abs(dx)>90)fling(dx>0?1:-1);else{top.style.transition="transform .25s cubic-bezier(.3,.6,.2,1)";top.style.transform="";top.querySelectorAll(".stamp").forEach(s=>s.style.opacity=0)}};
   deck.addEventListener("pointerup",up);deck.addEventListener("pointercancel",up);setTimeout(()=>{let i0=0;try{const nh=sessionStorage.getItem("f-newhunt");if(nh){sessionStorage.removeItem("f-newhunt");const j=FT.findIndex(t=>t.t&&t.t.toLowerCase()==nh.toLowerCase());if(j>0)i0=j}}catch(e){}tab(i0)}); }
  // ---- writes ----
- const toast=window._toast=(msg,ms)=>{ms=ms||1900;app.insertAdjacentHTML("beforeend",`<div class="toast" style="animation-duration:${ms-100}ms">${msg}</div>`);const el=app.querySelector(".toast:last-child");setTimeout(()=>el.remove(),ms)};
+ const toast=window._toast=(msg,ms,key)=>{ms=ms||1900;if(key)app.querySelectorAll(".toast").forEach(t=>{if(t.dataset.tk==key)t.remove()});app.insertAdjacentHTML("beforeend",`<div class="toast"${key?` data-tk="${esc(key)}"`:""} style="animation-duration:${ms-100}ms">${msg}</div>`);const el=app.querySelector(".toast:last-child");setTimeout(()=>el.remove(),ms)};
  // v221 show the errors: one toast per failure type per minute, with cause + fix (wording and rules in wlogic.js, tested)
  const gate=WL.makeGate(60000);
  const errTx=(kind,e)=>{const t=WL.errText(kind,e,navigator.onLine);return AR?t.ar:t.en};
- const failT=window._fail=(kind,e)=>{try{wlog("fail "+kind,e);if(gate.allow(kind))toast(esc(errTx(kind,e)),3600)}catch(_){}return false};
- window._noteT=(en,ar)=>{try{if(gate.allow("note:"+en.slice(0,24)))toast(esc(AR?ar:en),3200)}catch(_){}};
+ const failT=window._fail=(kind,e)=>{try{wlog("fail "+kind,e);if(e&&e.code=="conflict")return false; // wdata already told the user (changed / deleted on another device): one toast per failure
+   const gk=WL.gateKey(kind,WL.errCause(e,navigator.onLine));if(gk==null||gate.allow(gk))toast(esc(errTx(kind,e)),3600,"fail")}catch(_){}return false};
+ window._noteT=(en,ar,kind)=>{try{if(kind=="offline"&&!gate.allow("offline"))return;toast(esc(AR?ar:en),3200,"note:"+en)}catch(_){}}; // only the repeat-prone offline notices are throttled; a result of a tap (conflict, deleted elsewhere) always shows
  // bank messages saved by the Shortcut get checked by AI once (category, and shop/amount when the quick rules missed them)
  window._smsAI=async()=>{if(window._smsBusy)return;const q=m.smsQ.slice(0,20),r=m.smsRaw.slice(0,20);if(!q.length&&!r.length)return;window._smsBusy=1;
   try{const texts=q.map(x=>x.raw||`${x.note} SAR ${x.amount}`).concat(r.map(x=>x.msg||""));const out=await aiReadSms(texts,m.ex);let changed=0;
@@ -1158,7 +1159,8 @@ ${q}`;
    catch(e){out.innerHTML=`<div class="empty">${esc(errTx("stmt",e))}</div>`;sh.querySelector(".pick").style.display=""}})});
  // ---- bank messages, fully automatic: the Shortcut (iPhone) or MacroDroid (Android) sends each bank SMS to log_sms with the user's key; guide = WOB.guide (new/onboard.js) ----
  const SMS_URL=SB_URL+"/rest/v1/rpc/log_sms?apikey="+SB_KEY,SHORTCUT_LINK="https://www.icloud.com/shortcuts/c05947a42c94452caf97b23cd288c21c";// iCloud link of the shared "Wallet bank messages" Shortcut (Beshr makes it once)
- const lastSmsT=async()=>{const r=await sb.from("app_docs").select("updated_at,data").in("coll",["expenses","income"]).eq("data->>src","sms").order("updated_at",{ascending:false}).limit(5);if(r.error)throw r.error;const x=(r.data||[]).find(d=>!String((d.data||{}).note||"").startsWith("TEST CHECK"));return x?new Date(x.updated_at).getTime():0};
+ const lastSmsT=async()=>{const r=await sb.from("app_docs").select("id,updated_at,data").in("coll",["expenses","income"]).eq("data->>src","sms").like("id","sms-%").order("updated_at",{ascending:false}).limit(10);if(r.error)throw r.error;const x=(r.data||[]).find(d=>WL.isShortcutId(d.id)&&!String((d.data||{}).note||"").startsWith("TEST CHECK")); // only rows the Shortcut wrote (a pasted message does not count)
+  return x?new Date(x.updated_at).getTime():0};
  const smsGuide=first=>window.WOB&&WOB.guide({lang:AR?"ar":"en",first,smsUrl:SMS_URL,shortcut:SHORTCUT_LINK,
   getKey:async()=>{const r=await sb.rpc("my_sms_key");if(r.error)throw r.error;return r.data||""},
   lastSms:lastSmsT,
@@ -1295,7 +1297,7 @@ async function wobCache(){try{saveCache(await load())}catch(e){try{localStorage.
 let CUID="";
 function readCache(uid){try{const c=JSON.parse(localStorage.getItem("w-cache")||"null");if(c&&c.uid==uid&&c.R&&c.R.by){CUID=uid;return c.R}}catch(e){}CUID=uid;return null}
 // v217: when the app comes back to the front / gets focus / gets its connection back: send waiting saves, and redraw if another device changed something
-let _wr=0;async function wdResume(force){if(!CUID)return;if(!force&&Date.now()-_wr<3000)return;_wr=Date.now();try{const n=await WD.flush();if(n||await WD.changed()){const R=await load(true);softApply(R)}}catch(e){(window._fail||wlog)("sync",e)}}
+let _wr=0;async function wdResume(force){if(!CUID)return;if(!force&&Date.now()-_wr<3000)return;_wr=Date.now();try{const n=await WD.flush();if(n||await WD.changed()){const R=await load(true);softApply(R)}}catch(e){if(!WD.pending()&&(navigator.onLine===false||WL.errCause(e,navigator.onLine)=="offline"))return;(window._fail||wlog)("sync",e)}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")wdResume()});window.addEventListener("focus",()=>wdResume());window.addEventListener("online",()=>wdResume(true));
 function saveCache(R,uid){uid=uid||CUID;try{const t=JSON.stringify({uid,R,at:Date.now()});if(t.length<3.5e6)localStorage.setItem("w-cache",t);else localStorage.removeItem("w-cache")}catch(e){try{localStorage.removeItem("w-cache")}catch(_){}}}
 // fresh data arrived: redraw in place, but never while a sheet is open (he may be typing)

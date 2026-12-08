@@ -115,11 +115,20 @@
     return ar ? "ما وصلت رسالة بنك من " + n + " " + (n <= 10 ? "أيام" : "يوم") + ": افحص الاختصار" : "No bank message in " + n + " days: check your Shortcut";
   }
 
+  // Which rows prove the Shortcut works: only rows log_sms wrote (or that came from its held messages): "sms-<16 hex>" (direct), "sms-ai-..." (AI-read), "sms-chk-..." (confirmed check).
+  // Pasted messages get a random base-36 id (newId), never "sms-...", so a paste can neither start nor hide the warning. Rows written before v221 keep working: no marker is needed.
+  const isShortcutId = id => /^sms-([0-9a-f]{16}$|ai-|chk-)/.test(String(id == null ? "" : id));
+
   // 4b. Toast throttle: one toast per failure type per window (default 1 minute).
   function makeGate(ms, clock) {
     const last = new Map(), now = clock || Date.now, win = ms == null ? 60000 : ms;
     return { allow(key) { const t = now(), p = last.get(key); if (p != null && t - p < win) return false; last.set(key, t); return true; } };
   }
+
+  // Which failures may be throttled: only background ones. A failure from a direct tap (save, read a bill/statement, ask) always shows.
+  // Offline causes of the background kinds share ONE gate so "offline" is said once a minute, not once per source.
+  const DIRECT = ["save", "bill", "stmt", "ask"];
+  const gateKey = (kind, cause) => DIRECT.includes(kind) ? null : cause == "offline" ? "offline" : kind;
 
   // 4c. Error wording: cause + fix, no blame. kind = what failed; e = the error (any shape); online = navigator.onLine.
   const LABEL = { save: ["Couldn't save", "ما انحفظ"], bill: ["Couldn't read the bill", "ما قدرت أقرأ الفاتورة"], stmt: ["Couldn't read the statement", "ما قدرت أقرأ الكشف"], sms: ["Couldn't read the bank message", "ما قدرت أقرأ رسالة البنك"],
@@ -159,7 +168,7 @@
     });
   }
 
-  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView };
+  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView, isShortcutId, gateKey };
   root.WL = WL;
   if (typeof module !== "undefined" && module.exports) module.exports = WL;
 })(typeof window !== "undefined" ? window : globalThis);
