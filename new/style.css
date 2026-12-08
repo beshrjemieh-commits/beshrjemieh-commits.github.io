@@ -697,3 +697,7 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 /* v224: a tall photo must not stretch its tile; the tile stays square, the photo fits inside it */
 .pti>img{position:absolute;inset:0;z-index:0}.pti>*:not(img){z-index:1}
 /* v225 (Beshr 8 Dec): Store names show up to 3 lines so the key word (Labneh, Whole, Laban) is not cut */
+
+/* v228: Home dims under the Forsa sheet; the Home heading fades out instead of overlapping the sheet header */
+#fdim{position:absolute;inset:0;background:rgba(15,42,74,.5);opacity:0;pointer-events:none;z-index:39;transition:opacity .4s ease}#fdim.on{opacity:1}.hd{transition:opacity .25s}
+@media (prefers-reduced-motion:reduce){#fdim,.hd{transition:none}}

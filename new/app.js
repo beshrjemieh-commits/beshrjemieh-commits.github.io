@@ -743,8 +743,9 @@ function start(m,soft){
    // video 4: Home shows number + one line only; Wallet/Expenses charts appear as the card opens
    if(HOME_PHOTOS&&(k=="w"||k=="e")&&f)vz.style.opacity=Math.max(0,1-op*2.5); // tab top tip + chart below replace the header chart (2026-11-25 mix)
    pg.style.top=lerp(h0,FP?44:HOME_PHOTOS&&(k=="w"||k=="e")?118:isB?232:isD?200:186,f?op:0)+"px";
-   pg.style.opacity=f&&!closing?ez(cl((since-0.12)/0.25)):0;pg.querySelectorAll(":scope>*").forEach((e,n)=>{const q=f&&!closing?cl((since-0.2-0.07*n)/0.3):0;e.style.opacity=ez(q);e.style.transform=`translateY(${(1-ez(q))*10}px)`})});
-  const fade=1-cl(op/0.45);document.querySelector(".srch").style.opacity=fade;document.querySelector(".abar").style.opacity=fade;document.querySelector(".hd").style.opacity=OK=="s"||OK=="f"?1-cl(op/0.25):1;
+   // v228: the page box and its content fade in together (no empty grey box), and on close the content stays and fades with the shrinking card (no empty navy block)
+   pg.style.opacity=!f?0:closing?ez(cl((op-0.1)/0.5)):ez(cl((since-0.12)/0.25));pg.querySelectorAll(":scope>*").forEach((e,n)=>{const q=!f?0:closing?1:cl((since-0.12)/0.25);e.style.opacity=ez(q);e.style.transform=`translateY(${(1-ez(q))*10}px)`})});
+  const fade=1-cl(op/0.45);document.querySelector(".srch").style.opacity=fade;document.querySelector(".abar").style.opacity=fade;document.querySelector(".hd").style.opacity=window._fwOn?0:OK=="s"||OK=="f"?1-cl(op/0.25):1;
   const ch=document.getElementById("chip");if(ch){const hc=document.querySelector(`.card[data-k="${HK}"]`),A=HK=="f"?AMB:BLUE,u=t-0.5,v=Math.max(0,u-0.4),g=ez(u/0.4)*(0.7+0.3*Math.cos(2*Math.PI*v/1.2)*Math.exp(-v/1.2)),al=n=>Math.round(Math.min(255,Math.max(0,n*g))).toString(16).padStart(2,"0");
    ch.style.opacity=(u<0||op>0.02)?0:1;ch.style.boxShadow=`0 0 0 1px ${A}88,0 0 ${16*g}px ${A}${al(170)}`;if(op==0)hc.style.boxShadow=`0 0 0 ${1.5*g}px ${A}${al(200)},0 10px ${30*g}px -6px ${A}${al(150)}`;else if(HK!=OK)hc.style.boxShadow="none"}
   if(t>TL.close+TL.cd){OK="";TL.tap=TL.close=1e9;cardEls.forEach(c=>{c.style.zIndex="";c.style.boxShadow="none";c.scrollTop=0})}
@@ -759,6 +760,7 @@ function start(m,soft){
  try{document.documentElement.style.setProperty("--fire",PHurl("fire"))}catch(e){}
  { const fc=document.querySelector('.card[data-k="f"]');let FT=fTabs(m),ti=0,q=[],qAll=[],fk="",fcat="",dMode=0;
   app.insertAdjacentHTML("beforeend",`<div id="fw" aria-hidden="true"><div class="cwh"><button class="cwb" aria-label="${tx("Back","رجوع")}">${PH("caret-left")}</button><b class="cwt"></b><span class="cwn"></span></div><div class="achips fwch"></div><div class="swp"><div class="deck"></div><div class="swb" dir="ltr"><button class="sx" aria-label="${tx("Skip","تخطَّ")}">${PH("x")}</button><button class="sk" aria-label="${tx("Add","أضف")}">${PH("heart")}</button></div><p class="swh">${tx("Right adds, left skips","يمين للإضافة، يسار للتخطي")}</p></div></div>`);
+  app.insertAdjacentHTML("beforeend",`<div id="fdim" aria-hidden="true"></div>`);const fd=document.getElementById("fdim"); // v228: dims Home under the Forsa sheet
   const fw=document.getElementById("fw"),deck=fw.querySelector(".deck"),kept=fc.querySelector(".kept"),kn=fc.querySelector(".keptn"),go=fc.querySelector(".fgo");
   const left=()=>{fw.querySelector(".cwn").textContent=dMode==2?"":tx(`${q.length} left`,`باقي ${q.length}`)};
   const tab=i=>{ti=i;const ids=new Set(FT[i].list.filter(d=>d.status!="saved"&&d.status!="hidden").map(d=>d.id));fc.querySelectorAll(".ftabs [data-ft]").forEach(b=>b.classList.toggle("on",+b.dataset.ft==i));
@@ -814,7 +816,7 @@ function start(m,soft){
   const fSave=()=>{const F=m.fset,ks=Object.keys(F.acted);ks.slice(0,Math.max(0,ks.length-400)).forEach(k=>delete F.acted[k]);m._R.set.forsa=F;try{saveCache(m._R)}catch(e){}put("settings","forsa",F).catch(()=>{})};
   const fAct=(id,st)=>{m.fset.acted[id]=st;const r=m._R.by.deals.find(x=>x.id==id);if(r)r.status=st;fSave()};
   const openFw=(list,title,daily)=>{qAll=list.slice();fk=fcat="";chips();dMode=daily;fch.style.display=daily>=2?"none":"";fw.querySelector(".cwt").innerHTML=title;draw();
-   const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);fw.style.left=fw.style.right=-off+"px";fw.classList.add("on");fw.setAttribute("aria-hidden","false")};
+   const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);fw.style.left=fw.style.right=-off+"px";fd.style.left=fd.style.right=-off+"px";fd.classList.add("on");window._fwOn=1;fw.classList.add("on");fw.setAttribute("aria-hidden","false")};
   go.onclick=ev=>{ev.stopPropagation();const l=FT[ti].list.filter(d=>d.status!="saved"&&d.status!="hidden");if(l.length)openFw(l,FT[ti].n,0)};
   // Beshr 2026-11-25: tapping Forsa on Home opens the single best match right now (the next best once that one is swiped); after it, the normal Forsa page
   // Beshr 2026-11-25: once a day the first Forsa tap on Home shows today's best deal to keep or skip; other taps open Forsa
@@ -822,7 +824,7 @@ function start(m,soft){
   window._pushDeal=id=>{const d=m.deals.find(x=>String(x.id)==String(id));if(!d||d.status=="saved"||d.status=="hidden")return false;openFw([d].concat(FT[0].list.filter(x=>x!==d&&x.status!="saved"&&x.status!="hidden")),FT[0].n,0);return true};
   window._fDaily=()=>{const b=bestDeal(m);if(!b||(dVerdict(b)||{}).c=="#DC2626"||m.fset.daily==m.today)return false;m.fset.daily=m.today;fSave();window.track&&window.track("daily","forsa",b.kind||"");openFw([b],PH("sparkle")+" "+tx("Today's best deal","أفضل صفقة اليوم"),3);return true};
   window._fBest=()=>{const b=bestDeal(m);if(b)openFw([b],tx("Best match now","أفضل لقطة الحين"),2)};
-  fw.querySelector(".cwb").onclick=()=>{fw.classList.remove("on");fw.setAttribute("aria-hidden","true");tab(ti)};
+  fw.querySelector(".cwb").onclick=()=>{fd.classList.remove("on");window._fwOn=0;fw.classList.remove("on");fw.setAttribute("aria-hidden","true");tab(ti)};
   let x0=null,dx=0,top=null;
   deck.addEventListener("pointerdown",e=>{if(e.target.closest(".dkmore"))return;top=[...deck.querySelectorAll(".dk")].pop();if(!top)return;x0=e.clientX;dx=0;top.style.transition="none";deck.setPointerCapture(e.pointerId)});
   deck.addEventListener("pointermove",e=>{if(x0==null)return;dx=e.clientX-x0;top.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;top.querySelector(".keep").style.opacity=cl(dx/90);top.querySelector(".drop").style.opacity=cl(-dx/90)});
