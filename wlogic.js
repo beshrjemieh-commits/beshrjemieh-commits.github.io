@@ -139,6 +139,7 @@
     if (code == "session_expired" || code == "401" || code == "403" || /jwt|not authenticated|invalid.*(token|session)/i.test(msg)) return "signin";
     if (code == "rate_limited" || code == "429") return "rate";
     if (code == "image_rejected") return "photo";
+    if (code == "cap_unavailable" || code == "sampling_disabled" || code == "503") return "cap";
     if (code == "too_big" || code == "413") return "big";
     if (code == "conflict") return "conflict";
     if (online === false || (!code && /fetch|network|abort|timeout|timed out|load failed|offline/i.test(msg))) return "offline";
@@ -149,6 +150,7 @@
     offline: { en: "no internet. Try again when you're back online.", ar: "ما فيه إنترنت. جرّب لما يرجع." },
     signin: { en: "you're signed out. Open the app again and sign in.", ar: "انتهت الجلسة. افتح التطبيق وسجّل دخول." },
     rate: { en: "too many requests. Wait 1 min, then retry.", ar: "طلبات كثيرة. انتظر دقيقة وجرّب." },
+    cap: { en: "AI is paused for today. Try again tomorrow.", ar: "الذكاء متوقف اليوم. جرّب بكرة." },
     photo: { en: "this photo won't open. Pick another, or type the name.", ar: "الصورة ما تنفتح. اختر غيرها أو اكتب الاسم." },
     big: { en: "file too big. Pick a smaller one.", ar: "الملف كبير. اختر أصغر." },
     conflict: { en: "changed on another device. Reopen it and retry.", ar: "تغيّر من جهاز ثاني. افتحه مرة ثانية وجرّب." },
@@ -158,6 +160,7 @@
   function errText(kind, e, online) {
     const L = LABEL[kind] || LABEL.save, c = errCause(e, online);
     const f = (kind == "sync" || kind == "queue") && KEEP[c] ? KEEP[c] : kind == "load" && c == "offline" ? { en: "no internet. Showing what was saved on this phone.", ar: "ما فيه إنترنت. تشوف آخر بيانات انحفظت على الجوال." } : FIX[c];
+    if (kind == "photo" && c == "cap") return { en: L[0] + ": AI is paused for today. Type the name instead.", ar: L[1] + ": الذكاء متوقف اليوم. اكتب الاسم بدل الصورة.", cause: c };
     return { en: L[0] + ": " + f.en, ar: L[1] + ": " + f.ar, cause: c };
   }
 
@@ -178,17 +181,23 @@
     .replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
     .replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632).replace(/[\u06f0-\u06f9]/g, d => d.charCodeAt(0) - 1776)
     .replace(/[^a-z0-9\u0600-\u06ff\u00c0-\u024f ]+/g, " ").replace(/\s+/g, " ").trim();
-  const sWords = q => sNorm(q).split(" ").filter(Boolean);
-  // syn = [[english, arabic], ...]: a word also matches its other-language twin
+  // Words, not letters inside words: a typed word must match from the START of a word ("tea" does not find Steak, "oil" does not find Foil or Toilet). Leading ال / بال / وال is dropped on both sides ("الحليب" finds حليب); لبن, ليمون, لحم keep their ل. "5kg" splits into "5" + "kg".
+  const stripAl = w => { const m = /^(وال|بال|ال)(.{2,})$/.exec(w); return m ? m[2] : w; };
+  const toks = t => sNorm(t).replace(/(\d)([a-z\u0600-\u06ff])/g, "$1 $2").replace(/([a-z\u0600-\u06ff])(\d)/g, "$1 $2").split(" ").filter(Boolean).map(stripAl);
+  const sWords = q => toks(q);
+  // syn = [[english, arabic], ...]. A twin must be a WHOLE word (English: also its plural s/es; Arabic: the word with an ending), so "بيض" finds Eggs but not Eggplant.
   function sAlts(w, syn) {
-    const a = new Set([w]);
-    (syn || []).forEach(([e, r]) => { e = sNorm(e); r = sNorm(r); if (w.length > 1 && r.includes(w) || (w.length > 1 && r.startsWith(w))) a.add(e); if (w.length > 2 && (e.startsWith(w) || w.startsWith(e))) a.add(r); });
-    return [...a];
+    const a = [{ t: w, m: "start" }];
+    (syn || []).forEach(([e, r]) => { e = sNorm(e); r = stripAl(sNorm(r));
+      if (w.length > 1 && r.startsWith(w)) a.push({ t: e, m: "whole" });
+      if (w.length > 2 && (e.startsWith(w) || w.startsWith(e))) a.push({ t: r, m: "arab" }); });
+    return a;
   }
-  // fields: array of strings (item names EN/AR, size, stores). Returns the number of typed words found (0..n), n = words.length
+  const hit = (k, x) => x.m == "start" ? k.startsWith(x.t) : x.m == "arab" ? k.startsWith(x.t) : (k == x.t || k == x.t + "s" || k == x.t + "es");
+  // fields: array of strings (item names EN/AR, size, stores). Returns the number of typed words found (0..n)
   function srchScore(words, fields, syn) {
-    const hay = " " + sNorm((fields || []).join(" | ")) + " ";
-    return words.reduce((a, w) => a + (sAlts(w, syn).some(t => t && hay.includes(t)) ? 1 : 0), 0);
+    const hay = toks((fields || []).join(" | "));
+    return words.reduce((a, w) => a + (sAlts(w, syn).some(x => x.t && hay.some(k => hit(k, x))) ? 1 : 0), 0);
   }
   // rows: [{id, fields}] -> ids, best first (all words, then at least half)
   function srchFind(q, rows, syn) {

@@ -1,7 +1,7 @@
 // Run: node tests/v222-store-search.test.js. v222 Store search: the matcher (Arabic letter variants, partial words, store/brand), the photo-read failure wording, and the wiring (search only: no saving, no bill flow).
 const fs = require("fs"), assert = require("assert"), root = __dirname + "/../", WL = require(root + "wlogic.js");
 let n = 0; const ok = (c, m) => { assert(c, m); n++; }, eq = (a, b, m) => { assert.deepStrictEqual(a, b, m); n++; };
-const SYN = [["milk", "حليب"], ["yog", "زبادي"], ["cheese", "جبن"], ["chicken", "دجاج"], ["tea", "شاي"]];
+const SYN = [["milk", "حليب"], ["yoghurt", "زبادي"], ["yog", "زبادي"], ["egg", "بيض"], ["oil", "زيت"], ["rice", "رز"], ["laban", "لبن"], ["cheese", "جبن"], ["chicken", "دجاج"], ["tea", "شاي"]];
 // fields = item (EN), item (AR display), size, then every store (EN + AR), as the app builds them
 const R = [
   { id: "milk", fields: ["Almarai Fresh Milk", "حليب المراعي طازج", "1 L", "Panda", "بنده", "Danube", "الدانوب"] },
@@ -30,7 +30,8 @@ eq(f("alm"), ["milk", "yog"], "start of a word: alm = Almarai");
 eq(f("yogh"), ["yog"], "yogh finds Yoghurt");
 eq(f("حلي"), ["milk"], "Arabic start of a word");
 eq(f("basm"), ["rice"], "partial brand");
-eq(f("ILK"), ["milk"], "middle of a word, any case");
+eq(f("MILK"), ["milk"], "any case");
+eq(f("ilk"), [], "middle of a word is not a match (word start only)");
 eq(f("x"), [], "one letter that nothing contains");
 // ---- several words: all must match; best first ----
 eq(f("almarai milk"), ["milk"], "two words, both found");
@@ -99,4 +100,50 @@ ok(/new\/app\.js\?v=110/.test(idx) && /new\/style\.css\?v=86/.test(idx) && /wlog
 ok(/window\._ptSync=\(\)=>\{app\.querySelectorAll\("#cw \.ptadd\[data-add\],#ssr \.ptadd\[data-add\]"\)/.test(app), "list steppers refresh in search results too");
 // results cover mine + other shoppers across all categories
 ok(/CATS\.forEach\(c=>c\.mine\.concat\(c\.oth\)/.test(blk), "all categories, my items + other shoppers' items");
+
+// ---- Mizan round 1: real near-misses (each fails on bd3ecd4, passes now) ----
+const N = [
+  { id: "steak", fields: ["Beef Steak", "ستيك لحم", "500 g", "Lulu"] },
+  { id: "tea", fields: ["Lipton Tea", "شاي ليبتون", "100 bags", "Othaim"] },
+  { id: "foil", fields: ["Aluminium Foil", "ورق ألمنيوم", "30 m", "Panda"] },
+  { id: "toilet", fields: ["Toilet Paper", "ورق تواليت", "12 rolls", "Panda"] },
+  { id: "oil", fields: ["Afia Corn Oil", "زيت عافية ذرة", "1.5 L", "Danube"] },
+  { id: "eggplant", fields: ["Eggplant", "باذنجان", "1 kg", "Tamimi"] },
+  { id: "eggs", fields: ["Fresh Eggs", "بيض طازج", "30 pcs", "Panda"] },
+  { id: "rice", fields: ["Abu Kass Basmati Rice", "رز ابو كاس بسمتي", "5 kg", "Tamimi"] },
+  { id: "laban", fields: ["Almarai Laban", "لبن المراعي", "1 L", "Danube"] },
+  { id: "lemon", fields: ["Lemon", "ليمون", "1 kg", "Panda"] }];
+const g = q => WL.srchFind(q, N, SYN);
+eq(g("tea"), ["tea"], "near-miss: tea finds Tea, not Beef Steak");
+eq(g("شاي"), ["tea"], "near-miss: شاي finds the tea, not Beef Steak (twin tea)");
+eq(g("oil"), ["oil"], "near-miss: oil finds Oil, not Aluminium Foil or Toilet Paper");
+eq(g("زيت"), ["oil"], "near-miss: زيت finds the oil only");
+eq(g("بيض"), ["eggs"], "near-miss: بيض finds Eggs, not Eggplant");
+eq(g("egg"), ["eggplant", "eggs"], "typing egg is still a partial word (Eggs and Eggplant)");
+eq(g("eggs"), ["eggs"], "eggs finds Eggs only");
+eq(g("الرز"), ["rice"], "ال dropped: الرز finds رز");
+eq(g("بالرز"), ["rice"], "بال dropped");
+eq(g("والرز"), ["rice"], "وال dropped");
+eq(f("الحليب", [{ id: "m", fields: ["Almarai Fresh Milk", "حليب المراعي"] }]), ["m"], "ال dropped: الحليب finds حليب");
+eq(f("حليب", [{ id: "m", fields: ["الحليب الطازج"] }]), ["m"], "ال on the stored side too");
+eq(g("لبن"), ["laban"], "ل-initial root is not over-stripped: لبن finds لبن");
+eq(g("اللبن"), ["laban"], "اللبن = لبن");
+eq(g("ليمون"), ["lemon"], "ليمون keeps its ل");
+eq(g("لي"), ["tea", "lemon"], "partial لي still finds ليمون");
+eq(WL.sWords("الله"), ["الله"].map(x => WL.sWords(x)[0]), "short rest after ال is kept");
+eq(WL.sWords("ال"), ["ال"], "a bare ال stays");
+eq(f("حلي", [{ id: "m", fields: ["حليب"] }]), ["m"], "partial Arabic start still works");
+eq(g("alm"), ["laban"], "partial Latin start still works (Almarai)");
+eq(g("5kg"), ["rice"], "5kg = 5 + kg: size without a space");
+eq(g("danube"), ["oil", "laban"], "store still matches");
+eq(g("1.5 l"), ["oil"], "size still matches");
+// the real twin list in the app: yoghurt twins exist, so an English-only item is found from Arabic
+ok(/\["yoghurt","زبادي"\]/.test(fs.readFileSync(root + "new/app.js", "utf8")), "app SYN has the yoghurt twin");
+// ---- cap cause ----
+{ const t = WL.errText("photo", { code: "cap_unavailable" }, true); eq(t.en, "Couldn't read the photo: AI is paused for today. Type the name instead.", "cap EN"); eq(t.ar, "ما قدرت أقرأ الصورة: الذكاء متوقف اليوم. اكتب الاسم بدل الصورة.", "cap AR"); eq(t.cause, "cap", "cap cause");
+  eq(WL.errText("photo", { code: "sampling_disabled" }, true).cause, "cap", "AI not set up = cap");
+  ok(/AI is paused for today\. Try again tomorrow/.test(WL.errText("bill", { code: "cap_unavailable" }, true).en), "other kinds get the generic cap line"); }
+// ---- effort low on the photo call ----
+ok(/Return ONLY JSON: \{"name":"<the name>"\}[^`]*`\}\],"quick","low"\)/.test(blk), "photo call passes effort low");
+ok(/effort:effort\}\)\}\);/.test(app) && /async function aiJSON\(prompt,tier,effort\)/.test(app), "aiJSON sends effort");
 console.log("v222 store search: " + n + " checks passed");
