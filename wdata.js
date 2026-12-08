@@ -190,7 +190,7 @@
             done++;
           }catch(e){
             if(e && (e.net || isNet(e))) break;
-            log("sync " + op.kind + " " + op.coll, e); note("One change could not be saved (" + (e && e.code === "conflict" ? "changed elsewhere" : "rejected") + ").", "تعذّر حفظ تعديل واحد.");
+            log("sync " + op.kind + " " + op.coll, e); note(e && e.code === "conflict" ? "One change was dropped: it changed on another device. Open it and retry." : "One saved change was refused by the server. Open it and try again.", e && e.code === "conflict" ? "انلغى تعديل: تغيّر من جهاز ثاني. افتحه وجرّب مرة ثانية." : "السيرفر رفض تعديل محفوظ. افتحه وجرّب مرة ثانية.");
           }
           queue.shift(); await kv.del("queue", op.n).catch(() => {}); pendingChanged();
         }

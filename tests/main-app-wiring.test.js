@@ -13,10 +13,10 @@ ok(/WD\.partial\(\)&&mon<f0/.test(app) && /WD\.older\(\)/.test(app), "month navi
 ok(/hasPrev=pm>=first\|\|/.test(app), "earlier-month button stays on while older rows exist");
 ok(/^const xrows=\(a,lab\)=>a\.map\(x=>html`/m.test(app), "cost rows use html``");
 ok(/esc\(store\|\|"the bill"\)/.test(app), "bill store name escaped in the toast");
-ok(/safe\.js\?v=217"><\/script><script src="wdata\.js\?v=217"><\/script><script src="new\/track\.js/.test(idx), "index.html loads safe.js, wdata.js before the app");
-ok(/\.\.\/safe\.js\?v=217.*\.\.\/wdata\.js\?v=217.*app\.js/.test(nidx), "new/index.html loads them too");
+ok(/safe\.js\?v=217"><\/script><script src="wdata\.js\?v=221"><\/script><script src="new\/track\.js/.test(idx), "index.html loads safe.js, wdata.js before the app");
+ok(/\.\.\/safe\.js\?v=217.*\.\.\/wdata\.js\?v=221.*app\.js/.test(nidx), "new/index.html loads them too");
 ok(/"wdata\.js"/.test(sw) && /"safe\.js"/.test(sw), "wdata.js and safe.js are in the service worker SHELL");
-ok(/CACHE = "wallet-v220"/.test(sw), "still v220");
+ok(/CACHE = "wallet-v221"/.test(sw), "still v221");
 ok(/load\(true\);softApply\(R\)/.test(app), "background reload is only peeked at; the screen adopts it in softApply");
 ok(/if\(WD\.commit\(R\._g\)===false\)return;saveCache\(R\);start\(model\(R\),1\)\}\nwindow\._wobRefresh/.test(app) && /WD\.isStale\(R\._g\)/.test(app), "softApply commits only when it redraws, and drops a load older than the last one");
 ok(/m\._raw\)m\._raw\[x\.id\]=/.test(app), "older rows paged in keep all their fields for editing (_raw)");

@@ -54,7 +54,7 @@ const tick = () => new Promise(r => setTimeout(r, 5));
     srv.offline = false; eq(await W.flush(), 3, "replayed on reconnect"); eq(W.pending(), 0, "queue empty");
     eq(srv.get("goals", "g3").data, {name: "Offline"}, "add replayed"); eq(srv.get("goals", "g1").data, {name: "Trip2"}, "edit replayed"); ok(!srv.get("goals", "g2"), "delete replayed");
     srv.offline = true; await W.put("goals", "g1", {name: "Trip3"}); srv.offline = false; srv.reject = true; await W.flush(); srv.reject = false;
-    eq(W.pending(), 0, "a rejected save is dropped"); ok(notes.some(x => /could not be saved/i.test(x)), "note for it");
+    eq(W.pending(), 0, "a rejected save is dropped"); ok(notes.some(x => /refused by the server|dropped/i.test(x)), "note for it");
     await W.clear(); await W.init();
   }
   console.log("ok - main app data layer wdata.js (" + n + " checks)");

@@ -1,4 +1,4 @@
-/* Smart Wallet v218: the three rules the new features follow, as plain functions (no screen, no network), so tests can check them.
+/* Smart Wallet v218 + v221 (section 4): the three rules the new features follow, as plain functions (no screen, no network), so tests can check them.
    WL.cheaperElsewhere(items, store, community, today)  "3 items were cheaper at <store> this week" (shared price book)
    WL.matchStatement(lines, expenses)                   statement lines that have no matching expense
    WL.setupSteps(state)                                 state of the bank-message setup steps
@@ -87,7 +87,79 @@
     return { steps, phase, count: ticked.size, total: STEPS, test, os: st.os == "android" ? "android" : "ios" };
   }
 
-  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows };
+  // ---- 4. v221 "show the errors" ----
+  // 4a. Bank-message status line. st = {last_at, key_day, key_n} from my_sms_status(): last_at = newest REAL bank message (not a "Send a test" row).
+  // key_day / key_n (last day the key was used, calls that day) are NOT used for the rule: the app's own test uses the right key and would bump them, so they cannot prove the Shortcut works.
+  const WARN_DAYS = 3;
+  function smsStatus(st, now) {
+    now = now == null ? Date.now() : +now;
+    const t = st && st.last_at ? Date.parse(st.last_at) : NaN;
+    if (!isFinite(t)) return { state: "none", mins: 0, days: 0 }; // never set up (or no real message yet): no alarm
+    const mins = Math.max(0, Math.floor((now - t) / 6e4)), days = Math.floor(mins / 1440);
+    return { state: days >= WARN_DAYS ? "warn" : "ok", mins, days };
+  }
+  const arN = (n, one, two, pl) => "قبل " + (n == 2 ? two : n <= 10 ? n + " " + pl : n + " " + one);
+  function agoWords(mins, ar) {
+    if (mins < 2) return ar ? "الحين" : "just now";
+    if (mins < 60) return ar ? arN(mins, "دقيقة", "دقيقتين", "دقائق") : mins + " min ago";
+    const h = Math.floor(mins / 60);
+    if (h < 24) return ar ? (h == 1 ? "قبل ساعة" : arN(h, "ساعة", "ساعتين", "ساعات")) : h + " h ago";
+    const d = Math.floor(h / 24);
+    return ar ? (d == 1 ? "أمس" : arN(d, "يوم", "يومين", "أيام")) : (d == 1 ? "yesterday" : d + " days ago");
+  }
+  // the line shown in Settings (ok + warn) and on Home (warn only). "" = show nothing.
+  function smsLine(s, ar) {
+    if (!s || s.state == "none") return "";
+    if (s.state == "ok") return ar ? "آخر رسالة بنك: " + agoWords(s.mins, true) : "Last bank message: " + agoWords(s.mins, false);
+    const n = s.days;
+    return ar ? "ما وصلت رسالة بنك من " + n + " " + (n <= 10 ? "أيام" : "يوم") + ": افحص الاختصار" : "No bank message in " + n + " days: check your Shortcut";
+  }
+
+  // 4b. Toast throttle: one toast per failure type per window (default 1 minute).
+  function makeGate(ms, clock) {
+    const last = new Map(), now = clock || Date.now, win = ms == null ? 60000 : ms;
+    return { allow(key) { const t = now(), p = last.get(key); if (p != null && t - p < win) return false; last.set(key, t); return true; } };
+  }
+
+  // 4c. Error wording: cause + fix, no blame. kind = what failed; e = the error (any shape); online = navigator.onLine.
+  const LABEL = { save: ["Couldn't save", "ما انحفظ"], bill: ["Couldn't read the bill", "ما قدرت أقرأ الفاتورة"], stmt: ["Couldn't read the statement", "ما قدرت أقرأ الكشف"], sms: ["Couldn't read the bank message", "ما قدرت أقرأ رسالة البنك"],
+    ask: ["No answer", "ما قدرت أجاوب"], sync: ["Couldn't sync", "ما تزامن"], queue: ["Couldn't send saved changes", "ما انرسلت التعديلات المحفوظة"], load: ["Couldn't refresh", "ما تحدّثت البيانات"] };
+  function errCause(e, online) {
+    const code = String((e && (e.code || e.status)) || ""), msg = String((e && (e.message || e)) || "");
+    if (e && e.net) return "offline";
+    if (code == "session_expired" || code == "401" || code == "403" || /jwt|not authenticated|invalid.*(token|session)/i.test(msg)) return "signin";
+    if (code == "rate_limited" || code == "429") return "rate";
+    if (code == "too_big" || code == "413") return "big";
+    if (code == "conflict") return "conflict";
+    if (online === false || (!code && /fetch|network|abort|timeout|timed out|load failed|offline/i.test(msg))) return "offline";
+    if (code == "upstream_error" || /^5\d\d$/.test(code)) return "server";
+    return "other";
+  }
+  const FIX = {
+    offline: { en: "no internet. Try again when you're back online.", ar: "ما فيه إنترنت. جرّب لما يرجع." },
+    signin: { en: "you're signed out. Open the app again and sign in.", ar: "انتهت الجلسة. افتح التطبيق وسجّل دخول." },
+    rate: { en: "too many requests. Wait 1 min, then retry.", ar: "طلبات كثيرة. انتظر دقيقة وجرّب." },
+    big: { en: "file too big. Pick a smaller one.", ar: "الملف كبير. اختر أصغر." },
+    conflict: { en: "changed on another device. Reopen it and retry.", ar: "تغيّر من جهاز ثاني. افتحه مرة ثانية وجرّب." },
+    server: { en: "the server is busy. Try again in a minute.", ar: "السيرفر مشغول. جرّب بعد دقيقة." },
+    other: { en: "something went wrong. Try again.", ar: "صار خطأ. جرّب مرة ثانية." } };
+  const KEEP = { offline: { en: "no internet. It will send when you're back online.", ar: "ما فيه إنترنت. بيرسل لما يرجع الإنترنت." } }; // sync / queue: the change is safe on the phone
+  function errText(kind, e, online) {
+    const L = LABEL[kind] || LABEL.save, c = errCause(e, online);
+    const f = (kind == "sync" || kind == "queue") && KEEP[c] ? KEEP[c] : kind == "load" && c == "offline" ? { en: "no internet. Showing what was saved on this phone.", ar: "ما فيه إنترنت. تشوف آخر بيانات انحفظت على الجوال." } : FIX[c];
+    return { en: L[0] + ": " + f.en, ar: L[1] + ": " + f.ar, cause: c };
+  }
+
+  // 4d. Owner view of rejected bank messages. Whatever the server sends, only {at, reason} survive: no key (not even a fragment) can reach a screen.
+  const REASON = { "wrong key": ["Wrong key", "مفتاح غلط"], "empty key": ["No key sent", "ما انرسل مفتاح"] };
+  function rejectView(rows) {
+    return (Array.isArray(rows) ? rows : []).filter(r => r && isFinite(Date.parse(r.at))).slice(0, 50).map(r => {
+      const q = REASON[String(r.reason || "").toLowerCase()] || ["Rejected", "انرفضت"];
+      return { at: new Date(Date.parse(r.at)).toISOString(), en: q[0], ar: q[1] };
+    });
+  }
+
+  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView };
   root.WL = WL;
   if (typeof module !== "undefined" && module.exports) module.exports = WL;
 })(typeof window !== "undefined" ? window : globalThis);

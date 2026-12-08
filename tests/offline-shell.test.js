@@ -7,7 +7,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; };
 shell.filter(f => f !== "./").forEach(f => ok(fs.existsSync(root + f), "SHELL file exists: " + f));
 const tags = (file, base) => [...fs.readFileSync(root + file, "utf8").matchAll(/<script[^>]+src="([^"?]+)/g)].map(m => base + m[1]).filter(p => !/^https?:/.test(p));
 [["index.html", ""], ["old.html", ""], ["new/index.html", "new/"]].forEach(([f, b]) => tags(f, b).map(p => p.replace(/^new\/\.\.\//, "")).forEach(p => ok(shell.includes(p), f + " loads " + p + " (in SHELL)")));
-ok(/const CACHE = "wallet-v220"/.test(sw), "cache name is v220");
+ok(/const CACHE = "wallet-v221"/.test(sw), "cache name is v221");
 const old = fs.readFileSync(root + "old.html", "utf8");
 ok(/shim\.js\?v=217/.test(old) && /safe\.js\?v=217/.test(old), "shim.js and safe.js carry the ?v bump");
 console.log("ok - offline shell (" + n + " checks)");
