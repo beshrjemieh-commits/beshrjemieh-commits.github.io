@@ -1,6 +1,6 @@
 // Keeps the app shell on the phone so it opens instantly, even on weak 4G; data comes live from Supabase (v217: the old app also keeps its last-loaded data and queues offline saves in IndexedDB).
 // 2026-11-22: blank white screen on slow 4G (Beshr). Before, every file waited for the network with no time limit.
-const CACHE = "wallet-v224";
+const CACHE = "wallet-v225";
 const SHELL = ["./", "index.html", "new/app.js", "new/onboard.js", "new/track.js", "new/style.css", "old.html", "shim.js", "safe.js", "wdata.js", "wlogic.js", "fx.js", "setup.js", "tour.js", "i18n.js", "home.js", "extras.js", "motion.js", "icons.js", "riyal.js", "manifest.webmanifest", "vendor/supabase-2.118.0.js", "icon-180.png", "icon-192.png", "icon-512.png"];
 const CDN = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 const WAIT = 1500; // ms to wait for the network before showing the saved copy
@@ -22,9 +22,11 @@ self.addEventListener("fetch", e => {
   // our own files: try the network for a moment (so updates show up), otherwise show the saved copy right away
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const saved = await cache.match(req, {ignoreSearch: true});
+    // v225 (Beshr 8 Dec "the app is still not updated"): a versioned file (?v=) must match exactly, so a new page never gets an old style or script on slow 4G; any saved copy is only the offline fallback
+    const exact = await cache.match(req);
+    const saved = exact || (u.search ? null : await cache.match(req, {ignoreSearch: true}));
     const net = fetch(req, {cache: "no-cache"}).then(r => { if (r.ok) cache.put(req, r.clone()); return r; });
-    if (!saved) return net.catch(() => cache.match("index.html"));
+    if (!saved) return net.catch(async () => (await cache.match(req, {ignoreSearch: true})) || cache.match("index.html"));
     e.waitUntil(net.catch(() => {}));
     return Promise.race([net.catch(() => saved), new Promise(res => setTimeout(() => res(saved), WAIT))]);
   })());

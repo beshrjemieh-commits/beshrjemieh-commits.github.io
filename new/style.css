@@ -175,7 +175,7 @@ body{background:linear-gradient(#16365E,#0F2A4A);color:#0F172A}
 .pt{border:0;background:#fff;border-radius:12px;box-shadow:0 0 0 .5px #E2E8F0;padding:6px 6px 8px;display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:start;font:inherit;color:#0F172A;cursor:pointer;min-width:0}
 .pti{aspect-ratio:1;border-radius:9px;background:#F1F5F9;display:grid;place-items:center;color:#94A3B8;font-size:30px;line-height:0;overflow:hidden;margin-bottom:4px}
 .pti img{width:100%;height:100%;object-fit:contain;background:#fff;padding:6px;box-sizing:border-box}
-.ptn{font-size:12px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
+.ptn{font-size:12px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
 .pts{font-size:11px;color:#64748B;min-height:14px}
 .ptp{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}.ptp b{font-size:15px;font-weight:600;color:#16A34A}.ptp s{font-size:11px;color:#94A3B8}
 .ptst{font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -696,3 +696,4 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .hph img[src*="todoorstep.com"]{object-fit:contain;padding:4px;box-sizing:border-box}
 /* v224: a tall photo must not stretch its tile; the tile stays square, the photo fits inside it */
 .pti>img{position:absolute;inset:0;z-index:0}.pti>*:not(img){z-index:1}
+/* v225 (Beshr 8 Dec): Store names show up to 3 lines so the key word (Labneh, Whole, Laban) is not cut */
