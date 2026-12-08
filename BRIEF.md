@@ -1,10 +1,10 @@
 # BRIEF: the current Smart Wallet release
 Update this before each release; the build gate (tools/hooks/build-gate.sh) blocks app-file edits without it.
 
-- Goal: v223 bug fix (Beshr 8 Dec, screen recording): tapping the Store camera button closed the Store card and dropped him on Home.
-- Output: branch claude/v223-photo-tap: new/app.js card-tap guard ignores .sbx; sw.js CACHE wallet-v223; index.html app.js?v=111; tests/v223-photo-tap.test.js.
-- Limits: public repo, no personal data; one-line logic change; no merge or deploy without Beshr's OK.
-- Done when: all tests pass; at 390 px, tapping the camera keeps the Store card open (844 px tall before and after) and still opens the photo picker.
-- Entry: new/app.js card click handler (the .closest exclusion list, about line 755).
-- Traps: fi.click() sends a click that bubbles up to the card; the search bar and the file input must both sit inside .sbx.
-- Proof back: test output, repro numbers, commit hash.
+- Goal: v224 (Beshr 8 Dec, screenshot): "the new Panda 350 g seems out of scale". Make Store photos the same visual size.
+- Output: branch claude/v224-photo-scale: new/style.css (tile photo can't stretch the tile; panda.sa photos get the same white margin as Tamimi's); sw.js wallet-v224; style.css?v=87; tests/v224-photo-scale.test.js.
+- Limits: CSS only; public repo, no personal data; no deploy without Beshr's OK.
+- Done when: all tests pass; the 6-tile before/after render shows equal tiles.
+- Entry: new/style.css .pti / .pph / .hph.
+- Traps: the + button must stay above the photo; Tamimi photos must not change.
+- Proof back: test output, before/after picture, commit hash.

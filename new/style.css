@@ -690,3 +690,9 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .ssnone,.ssbusy{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:22px 12px;background:#fff;border-radius:14px;box-shadow:0 0 0 .5px #E2E8F0;color:#0F172A}
 .ssnone>.ph{width:28px;height:28px;color:#94A3B8}.ssnone b{font-size:15px}.ssnone small{font-size:13px;color:#64748B}
 .ssbusy{flex-direction:row;justify-content:center}
+/* v224 (Beshr 8 Dec "out of scale"): panda.sa (todoorstep) packshots fill the frame edge to edge; Tamimi's keep ~10% white margin. Same margin here so packs look the same size. */
+.pti img[src*="todoorstep.com"]{padding:11%}
+.pph img[src*="todoorstep.com"]{padding:10px;box-sizing:border-box}
+.hph img[src*="todoorstep.com"]{object-fit:contain;padding:4px;box-sizing:border-box}
+/* v224: a tall photo must not stretch its tile; the tile stays square, the photo fits inside it */
+.pti>img{position:absolute;inset:0;z-index:0}.pti>*:not(img){z-index:1}
