@@ -672,3 +672,21 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 .frh{display:flex;align-items:center;gap:6px;margin:14px 0 6px;font-size:15px;color:#0F2A4A}.frh .ph{width:18px;height:18px;color:#D97706}
 .frr{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #E2E8F0;font-size:13px;color:#0F172A}.frr b{font-weight:600;color:#B91C1C}
 .toast{width:max-content}
+
+/* v222 Store search: bar + round photo button, results as category-window tiles */
+.sbx{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.sbi{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:var(--bt,44px);border-radius:14px;background:#fff;box-shadow:0 0 0 1px #CBD5E1 inset;padding:0 4px 0 12px;color:#64748B}
+.sbi:focus-within{box-shadow:0 0 0 2px #2563EB inset}
+.sbi .ph{flex:none;width:20px;height:20px}
+.sbi input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:#0F172A;padding:0;-webkit-appearance:none;appearance:none}
+.sbi input::-webkit-search-cancel-button,.sbi input::-webkit-search-decoration{display:none}
+.sbc{flex:none;width:var(--bt,44px);height:var(--bt,44px);border:0;background:transparent;color:#64748B;display:grid;place-items:center;cursor:pointer;border-radius:50%}.sbc[hidden]{display:none}
+.sbp{flex:none;width:var(--bt,44px);height:var(--bt,44px);border-radius:50%;border:0;background:#2563EB;color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sbp .ph{width:22px;height:22px}.sbp:active{transform:scale(.94)}
+.sbp:disabled{background:#94A3B8;cursor:default}.sbp.busy{animation:sbpb 1s ease-in-out infinite}
+@keyframes sbpb{50%{opacity:.55}}
+.ssact #shoptop,.ssact .sec:has(.ctiles),.ssact .sempty{display:none}
+#ssr:empty{display:none}#ssr{margin:0 0 12px}
+.ssnone,.ssbusy{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:22px 12px;background:#fff;border-radius:14px;box-shadow:0 0 0 .5px #E2E8F0;color:#0F172A}
+.ssnone>.ph{width:28px;height:28px;color:#94A3B8}.ssnone b{font-size:15px}.ssnone small{font-size:13px;color:#64748B}
+.ssbusy{flex-direction:row;justify-content:center}

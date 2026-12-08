@@ -1,4 +1,4 @@
-/* Smart Wallet v218 + v221 (section 4): the three rules the new features follow, as plain functions (no screen, no network), so tests can check them.
+/* Smart Wallet v218 + v221 (section 4) + v222 (section 5): the three rules the new features follow, as plain functions (no screen, no network), so tests can check them.
    WL.cheaperElsewhere(items, store, community, today)  "3 items were cheaper at <store> this week" (shared price book)
    WL.matchStatement(lines, expenses)                   statement lines that have no matching expense
    WL.setupSteps(state)                                 state of the bank-message setup steps
@@ -127,17 +127,18 @@
 
   // Which failures may be throttled: only background ones. A failure from a direct tap (save, read a bill/statement, ask) always shows.
   // Offline causes of the background kinds share ONE gate so "offline" is said once a minute, not once per source.
-  const DIRECT = ["save", "bill", "stmt", "ask"];
+  const DIRECT = ["save", "bill", "stmt", "ask", "photo"];
   const gateKey = (kind, cause) => DIRECT.includes(kind) ? null : cause == "offline" ? "offline" : kind;
 
   // 4c. Error wording: cause + fix, no blame. kind = what failed; e = the error (any shape); online = navigator.onLine.
-  const LABEL = { save: ["Couldn't save", "ما انحفظ"], bill: ["Couldn't read the bill", "ما قدرت أقرأ الفاتورة"], stmt: ["Couldn't read the statement", "ما قدرت أقرأ الكشف"], sms: ["Couldn't read the bank message", "ما قدرت أقرأ رسالة البنك"],
+  const LABEL = { save: ["Couldn't save", "ما انحفظ"], bill: ["Couldn't read the bill", "ما قدرت أقرأ الفاتورة"], stmt: ["Couldn't read the statement", "ما قدرت أقرأ الكشف"], photo: ["Couldn't read the photo", "ما قدرت أقرأ الصورة"], sms: ["Couldn't read the bank message", "ما قدرت أقرأ رسالة البنك"],
     ask: ["No answer", "ما قدرت أجاوب"], sync: ["Couldn't sync", "ما تزامن"], queue: ["Couldn't send saved changes", "ما انرسلت التعديلات المحفوظة"], load: ["Couldn't refresh", "ما تحدّثت البيانات"] };
   function errCause(e, online) {
     const code = String((e && (e.code || e.status)) || ""), msg = String((e && (e.message || e)) || "");
     if (e && e.net) return "offline";
     if (code == "session_expired" || code == "401" || code == "403" || /jwt|not authenticated|invalid.*(token|session)/i.test(msg)) return "signin";
     if (code == "rate_limited" || code == "429") return "rate";
+    if (code == "image_rejected") return "photo";
     if (code == "too_big" || code == "413") return "big";
     if (code == "conflict") return "conflict";
     if (online === false || (!code && /fetch|network|abort|timeout|timed out|load failed|offline/i.test(msg))) return "offline";
@@ -148,6 +149,7 @@
     offline: { en: "no internet. Try again when you're back online.", ar: "ما فيه إنترنت. جرّب لما يرجع." },
     signin: { en: "you're signed out. Open the app again and sign in.", ar: "انتهت الجلسة. افتح التطبيق وسجّل دخول." },
     rate: { en: "too many requests. Wait 1 min, then retry.", ar: "طلبات كثيرة. انتظر دقيقة وجرّب." },
+    photo: { en: "this photo won't open. Pick another, or type the name.", ar: "الصورة ما تنفتح. اختر غيرها أو اكتب الاسم." },
     big: { en: "file too big. Pick a smaller one.", ar: "الملف كبير. اختر أصغر." },
     conflict: { en: "changed on another device. Reopen it and retry.", ar: "تغيّر من جهاز ثاني. افتحه مرة ثانية وجرّب." },
     server: { en: "the server is busy. Try again in a minute.", ar: "السيرفر مشغول. جرّب بعد دقيقة." },
@@ -168,7 +170,38 @@
     });
   }
 
-  const WL = { sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView, isShortcutId, gateKey };
+
+  // ---- 5. v222 Store search (typed or from a photo) ----
+  // Same text rules for both: lower case, no Arabic marks, ة=ه ى=ي أإآ=ا ؤ=و ئ=ي, Arabic digits = 0-9. Every typed word must be found (part of a word is enough) in the item name, size or any store; only if no item has all words, items with at least half of them show (best first).
+  const sNorm = s => String(s == null ? "" : s).toLowerCase()
+    .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632).replace(/[\u06f0-\u06f9]/g, d => d.charCodeAt(0) - 1776)
+    .replace(/[^a-z0-9\u0600-\u06ff\u00c0-\u024f ]+/g, " ").replace(/\s+/g, " ").trim();
+  const sWords = q => sNorm(q).split(" ").filter(Boolean);
+  // syn = [[english, arabic], ...]: a word also matches its other-language twin
+  function sAlts(w, syn) {
+    const a = new Set([w]);
+    (syn || []).forEach(([e, r]) => { e = sNorm(e); r = sNorm(r); if (w.length > 1 && r.includes(w) || (w.length > 1 && r.startsWith(w))) a.add(e); if (w.length > 2 && (e.startsWith(w) || w.startsWith(e))) a.add(r); });
+    return [...a];
+  }
+  // fields: array of strings (item names EN/AR, size, stores). Returns the number of typed words found (0..n), n = words.length
+  function srchScore(words, fields, syn) {
+    const hay = " " + sNorm((fields || []).join(" | ")) + " ";
+    return words.reduce((a, w) => a + (sAlts(w, syn).some(t => t && hay.includes(t)) ? 1 : 0), 0);
+  }
+  // rows: [{id, fields}] -> ids, best first (all words, then at least half)
+  function srchFind(q, rows, syn) {
+    const words = sWords(q); if (!words.length) return [];
+    const sc = (rows || []).map((r, i) => ({ id: r.id, i, n: srchScore(words, r.fields, syn) }));
+    const need = sc.some(x => x.n == words.length) ? words.length : Math.max(1, Math.ceil(words.length / 2));
+    return sc.filter(x => x.n >= need)
+      .sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.id);
+  }
+  // the photo answer: one short product name, or "" when it is not usable
+  function photoName(o) { const n = norm(o && (o.name != null ? o.name : o.item)).replace(/[{}\[\]"]/g, "").slice(0, 60); return n.length >= 2 ? n : ""; }
+
+  const WL = { sNorm, sWords, srchScore, srchFind, photoName, sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView, isShortcutId, gateKey };
   root.WL = WL;
   if (typeof module !== "undefined" && module.exports) module.exports = WL;
 })(typeof window !== "undefined" ? window : globalThis);
