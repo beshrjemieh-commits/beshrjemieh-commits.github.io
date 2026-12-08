@@ -2,8 +2,8 @@
 const fs = require("fs"), assert = require("assert"), root = __dirname + "/../";
 const app = fs.readFileSync(root + "new/app.js", "utf8"), ob = fs.readFileSync(root + "new/onboard.js", "utf8"), idx = fs.readFileSync(root + "index.html", "utf8"), sw = fs.readFileSync(root + "sw.js", "utf8");
 let n = 0; const ok = (c, m) => { assert(c, m); n++; };
-ok(/wlogic\.js\?v=222"><\/script><script src="new\/onboard\.js\?v=17"><\/script><script src="new\/app\.js\?v=112"/.test(idx), "index.html loads wlogic.js before onboard.js and app.js; ?v bumped");
-ok(/"wlogic\.js"/.test(sw) && /CACHE = "wallet-v226"/.test(sw), "wlogic.js in SHELL; cache v220");
+ok(/wlogic\.js\?v=222"><\/script><script src="new\/onboard\.js\?v=17"><\/script><script src="new\/app\.js\?v=113"/.test(idx), "index.html loads wlogic.js before onboard.js and app.js; ?v bumped");
+ok(/"wlogic\.js"/.test(sw) && /CACHE = "wallet-v227"/.test(sw), "wlogic.js in SHELL; cache v220");
 // 1. cheaper elsewhere
 ok(/WL\.cheaperElsewhere\(items,bs\.value,recent,m\.today\)/.test(app) && !/cheaperElsewhere\([^)]*m\.community/.test(app), "bill line uses only the 14-day RPC rows, never the 120-day community list");
 ok(/sb\.rpc\("community_prices_recent",\{days:14\}\)/.test(app) && /if\(r\.error\|\|!Array\.isArray\(r\.data\)\)return \[\];/.test(app) && /catch\(e\)\{return \[\]\}/.test(app), "missing RPC / error / odd answer = no rows = no line (fails closed)");
