@@ -146,4 +146,40 @@ ok(/\["yoghurt","زبادي"\]/.test(fs.readFileSync(root + "new/app.js", "utf8"
 // ---- effort low on the photo call ----
 ok(/Return ONLY JSON: \{"name":"<the name>"\}[^`]*`\}\],"quick","low"\)/.test(blk), "photo call passes effort low");
 ok(/effort:effort\}\)\}\);/.test(app) && /async function aiJSON\(prompt,tier,effort\)/.test(app), "aiJSON sends effort");
+
+// ---- Mizan round 2 ----
+const M2 = [
+  { id: "milk", fields: ["Almarai Fresh Milk", "حليب المراعي", "1 L", "Panda", "بنده"] },
+  { id: "oil", fields: ["Afia Corn Oil", "زيت عافية", "1.5 L", "Lulu", "لولو"] },
+  { id: "juice", fields: ["Lulu Orange Juice", "عصير برتقال", "1L", "Lulu"] },
+  { id: "yog", fields: ["Almarai Yoghurt", "زبادي", "400 g", "Panda", "بنده"] },
+  { id: "rice", fields: ["Basmati Rice", "رز بسمتي", "5 kg", "Tamimi"] },
+  { id: "water", fields: ["Nova Water", "مياه نوفا", "5 L", "Danube"] },
+  { id: "coffee", fields: ["Arabic Coffee Beans", "البن العربي", "250 g", "Lulu"] },
+  { id: "tea", fields: ["Lipton Tea", "شاي", "100 bags", "Othaim"] },
+  { id: "water2", fields: ["Small Water", "مياه", "500 ml", "Panda"] }];
+const h = (q, rows) => WL.srchFind(q, rows || M2, SYN);
+eq(h("البن"), ["coffee"], "البن finds coffee beans only (not Panda/بنده)");
+eq(h("بن"), ["milk", "yog", "coffee"], "plain بن is still a partial word (starts of بنده too)");
+eq(h("الرز"), ["rice"], "الرز still finds رز");
+eq(h("1L"), ["milk", "juice"], "1L finds only 1 L items (not Lulu, Lipton, 1.5 L, 5 L)");
+eq(h("1 l"), ["milk", "juice"], "1 l (with a space) = 1L");
+eq(h("1 لتر"), ["milk", "juice"], "1 لتر = 1 L");
+eq(h("1.5L"), ["oil"], "1.5L finds only 1.5 L");
+eq(h("1.5 l"), ["oil"], "1.5 l finds only 1.5 L");
+eq(h("5kg"), ["rice"], "5kg finds 5 kg only (not 5 L)");
+eq(h("5 kg"), ["rice"], "5 kg = 5kg");
+eq(h("5l"), ["water"], "5L finds 5 L only (not 5 kg, not 1.5 L)");
+eq(h("400g"), ["yog"], "400g finds 400 g");
+eq(h("500ml"), ["water2"], "500ml finds 500 ml");
+eq(h("250 g coffee"), ["coffee"], "size + word");
+eq(WL.sNorm("1.5 L / 2,5 kg"), "1.5 l 2.5 kg", "decimal point kept");
+// ---- cap only where AI was asked ----
+eq(WL.errText("save", { code: "cap_unavailable" }, true).cause, "server", "a save is never 'AI paused'");
+eq(WL.errText("sync", { code: "cap_unavailable" }, true).cause, "server", "sync is never 'AI paused'");
+eq(WL.errText("bill", { code: "cap_unavailable" }, true).cause, "cap", "bill read = AI paused");
+eq(WL.errText("stmt", { code: "cap_unavailable" }, true).cause, "cap", "statement read = AI paused");
+eq(WL.errText("ask", { code: "cap_unavailable" }, true).cause, "cap", "ask = AI paused");
+eq(WL.errText("photo", { status: 503 }, true).cause, "server", "a bare 503 on a photo is 'server busy', not 'AI paused'");
+eq(WL.errText("save", { status: 503 }, true).cause, "server", "a bare 503 on a save is 'server busy'");
 console.log("v222 store search: " + n + " checks passed");

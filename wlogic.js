@@ -139,7 +139,7 @@
     if (code == "session_expired" || code == "401" || code == "403" || /jwt|not authenticated|invalid.*(token|session)/i.test(msg)) return "signin";
     if (code == "rate_limited" || code == "429") return "rate";
     if (code == "image_rejected") return "photo";
-    if (code == "cap_unavailable" || code == "sampling_disabled" || code == "503") return "cap";
+    if (code == "cap_unavailable" || code == "sampling_disabled") return "cap";
     if (code == "too_big" || code == "413") return "big";
     if (code == "conflict") return "conflict";
     if (online === false || (!code && /fetch|network|abort|timeout|timed out|load failed|offline/i.test(msg))) return "offline";
@@ -158,7 +158,8 @@
     other: { en: "something went wrong. Try again.", ar: "صار خطأ. جرّب مرة ثانية." } };
   const KEEP = { offline: { en: "no internet. It will send when you're back online.", ar: "ما فيه إنترنت. بيرسل لما يرجع الإنترنت." } }; // sync / queue: the change is safe on the phone
   function errText(kind, e, online) {
-    const L = LABEL[kind] || LABEL.save, c = errCause(e, online);
+    const L = LABEL[kind] || LABEL.save; let c = errCause(e, online);
+    if (c == "cap" && !["photo", "bill", "stmt", "ask", "sms"].includes(kind)) c = "server"; // "AI paused" only where AI was asked
     const f = (kind == "sync" || kind == "queue") && KEEP[c] ? KEEP[c] : kind == "load" && c == "offline" ? { en: "no internet. Showing what was saved on this phone.", ar: "ما فيه إنترنت. تشوف آخر بيانات انحفظت على الجوال." } : FIX[c];
     if (kind == "photo" && c == "cap") return { en: L[0] + ": AI is paused for today. Type the name instead.", ar: L[1] + ": الذكاء متوقف اليوم. اكتب الاسم بدل الصورة.", cause: c };
     return { en: L[0] + ": " + f.en, ar: L[1] + ": " + f.ar, cause: c };
@@ -177,31 +178,46 @@
   // ---- 5. v222 Store search (typed or from a photo) ----
   // Same text rules for both: lower case, no Arabic marks, ة=ه ى=ي أإآ=ا ؤ=و ئ=ي, Arabic digits = 0-9. Every typed word must be found (part of a word is enough) in the item name, size or any store; only if no item has all words, items with at least half of them show (best first).
   const sNorm = s => String(s == null ? "" : s).toLowerCase()
-    .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[ؐ-ًؚ-ٰٟـ]/g, "")
     .replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
-    .replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632).replace(/[\u06f0-\u06f9]/g, d => d.charCodeAt(0) - 1776)
-    .replace(/[^a-z0-9\u0600-\u06ff\u00c0-\u024f ]+/g, " ").replace(/\s+/g, " ").trim();
-  // Words, not letters inside words: a typed word must match from the START of a word ("tea" does not find Steak, "oil" does not find Foil or Toilet). Leading ال / بال / وال is dropped on both sides ("الحليب" finds حليب); لبن, ليمون, لحم keep their ل. "5kg" splits into "5" + "kg".
+    .replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776)
+    .replace(/(\d)[.,](?=\d)/g, "$1\u0002") // keep the point of 1.5
+    .replace(/[^a-z0-9؀-ۿÀ-ɏ\u0002 ]+/g, " ").replace(/\s+/g, " ").trim().replace(/\u0002/g, ".");
+  // Words, not letters inside words: a typed word must match from the START of a word ("tea" does not find Steak, "oil" does not find Foil or Toilet). Leading ال / بال / وال is dropped on both sides ("الحليب" finds حليب); لبن, ليمون, لحم keep their ل. If 2 letters or fewer are left after the ال ("البن" = بن), the word must match a WHOLE word, so it does not find "بنده".
   const stripAl = w => { const m = /^(وال|بال|ال)(.{2,})$/.exec(w); return m ? m[2] : w; };
-  const toks = t => sNorm(t).replace(/(\d)([a-z\u0600-\u06ff])/g, "$1 $2").replace(/([a-z\u0600-\u06ff])(\d)/g, "$1 $2").split(" ").filter(Boolean).map(stripAl);
-  const sWords = q => toks(q);
+  const toks = t => sNorm(t).replace(/(\d)([a-z؀-ۿ])/g, "$1 $2").replace(/([a-z؀-ۿ])(\d)/g, "$1 $2").split(" ").filter(Boolean).map(stripAl);
+  // A number + unit is ONE thing: "1L" / "1 l" finds items sized 1 L (stored "1 L", "1L"), never "l" words or 1.5 L. Units: kg g ml l pcs oz lb (+ Arabic).
+  const UN = { kg: "kg", كغ: "kg", كجم: "kg", كيلو: "kg", g: "g", gm: "g", غ: "g", جم: "g", غرام: "g", ml: "ml", مل: "ml", l: "l", ltr: "l", liter: "l", litre: "l", لتر: "l", pcs: "pcs", pc: "pcs", oz: "oz", lb: "lb" };
+  const SZ = /(?<![\d.])(\d+(?:\.\d+)?)\s*(kg|ml|ltr|liter|litre|pcs|gm|pc|oz|lb|g|l|كغ|كجم|كيلو|غرام|لتر|مل|جم|غ)(?![a-z؀-ۿ])/g;
+  const sizesIn = n => { const o = []; n.replace(SZ, (m, d, u) => { o.push(String(+d) + UN[u]); return m; }); return o; };
+  // the typed text as terms: sizes ({size}) and words ({w, whole})
+  function sParse(q) {
+    const n = sNorm(q), terms = [];
+    const rest = n.replace(SZ, (m, d, u) => { terms.push({ size: String(+d) + UN[u] }); return " "; });
+    toks(rest).forEach(w => terms.push({ w, whole: false }));
+    // whole-word rule: re-read the raw words to see which lost an ال and are now 2 letters or fewer
+    sNorm(rest).split(" ").filter(Boolean).forEach(raw => { const w = stripAl(raw); if (w != raw && w.length <= 2) { const t = terms.find(x => x.w === w && !x.whole); if (t) t.whole = true; } });
+    return terms;
+  }
+  const sWords = q => sParse(q).filter(t => t.w != null).map(t => t.w);
   // syn = [[english, arabic], ...]. A twin must be a WHOLE word (English: also its plural s/es; Arabic: the word with an ending), so "بيض" finds Eggs but not Eggplant.
-  function sAlts(w, syn) {
-    const a = [{ t: w, m: "start" }];
+  function sAlts(w, syn, whole) {
+    const a = [{ t: w, m: whole ? "exact" : "start" }];
     (syn || []).forEach(([e, r]) => { e = sNorm(e); r = stripAl(sNorm(r));
-      if (w.length > 1 && r.startsWith(w)) a.push({ t: e, m: "whole" });
+      if (w.length > 1 && (whole ? r == w : r.startsWith(w))) a.push({ t: e, m: "whole" });
       if (w.length > 2 && (e.startsWith(w) || w.startsWith(e))) a.push({ t: r, m: "arab" }); });
     return a;
   }
-  const hit = (k, x) => x.m == "start" ? k.startsWith(x.t) : x.m == "arab" ? k.startsWith(x.t) : (k == x.t || k == x.t + "s" || k == x.t + "es");
-  // fields: array of strings (item names EN/AR, size, stores). Returns the number of typed words found (0..n)
-  function srchScore(words, fields, syn) {
-    const hay = toks((fields || []).join(" | "));
-    return words.reduce((a, w) => a + (sAlts(w, syn).some(x => x.t && hay.some(k => hit(k, x))) ? 1 : 0), 0);
+  const hit = (k, x) => x.m == "start" || x.m == "arab" ? k.startsWith(x.t) : x.m == "exact" ? k == x.t : (k == x.t || k == x.t + "s" || k == x.t + "es");
+  // terms: from sParse (plain words are accepted too). fields: item names EN/AR, size, stores. Returns how many terms were found.
+  function srchScore(terms, fields, syn) {
+    const all = (fields || []).join(" | "), hay = toks(all), sz = sizesIn(sNorm(all));
+    return terms.reduce((a, t) => { if (typeof t == "string") t = { w: t };
+      return a + (t.size ? (sz.includes(t.size) ? 1 : 0) : sAlts(t.w, syn, t.whole).some(x => x.t && hay.some(k => hit(k, x))) ? 1 : 0); }, 0);
   }
-  // rows: [{id, fields}] -> ids, best first (all words, then at least half)
+  // rows: [{id, fields}] -> ids, best first (all terms, then at least half)
   function srchFind(q, rows, syn) {
-    const words = sWords(q); if (!words.length) return [];
+    const words = sParse(q); if (!words.length) return [];
     const sc = (rows || []).map((r, i) => ({ id: r.id, i, n: srchScore(words, r.fields, syn) }));
     const need = sc.some(x => x.n == words.length) ? words.length : Math.max(1, Math.ceil(words.length / 2));
     return sc.filter(x => x.n >= need)
