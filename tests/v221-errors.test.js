@@ -141,6 +141,6 @@ ok(/errTx\("bill",e\)/.test(app) && /errTx\("stmt",e\)/.test(app), "bill + state
 ok(/sb\.rpc\("my_sms_status"\)/.test(app) && /WL\.smsStatus\(st\)/.test(app) && /lastSms:lastSmsT/.test(app), "status from my_sms_status, falls back to the own newest real row");
 ok(/sb\.rpc\("admin_sms_rejects"\)/.test(app) && /WL\.rejectView\(data\)/.test(app), "owner list goes through rejectView");
 ok(/smsSt\.state!="warn"/.test(app) && /id="ssms"/.test(app), "Home shows the warning only; Settings shows ok + warning");
-ok(/wlogic\.js\?v=222/.test(idx) && /wdata\.js\?v=221/.test(idx) && /new\/app\.js\?v=110/.test(idx) && /new\/style\.css\?v=86/.test(idx), "index.html ?v bumped");
+ok(/wlogic\.js\?v=222/.test(idx) && /wdata\.js\?v=221/.test(idx) && /new\/app\.js\?v=111/.test(idx) && /new\/style\.css\?v=86/.test(idx), "index.html ?v bumped");
 ok(/could not be saved|refused by the server/.test(wd) && !/rejected"\) \+ "\)\."/.test(wd), "queue-failure note says cause + fix");
 })().then(() => { if (bad.length) { console.log("FAILING CHECKS (" + bad.length + "):\n- " + bad.join("\n- ")); process.exit(1); } console.log("ok - v221 show the errors (" + n + " checks)"); });

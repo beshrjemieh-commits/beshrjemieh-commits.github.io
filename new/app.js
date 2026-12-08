@@ -752,7 +752,7 @@ function start(m,soft){
  requestAnimationFrame(render);
  cardEls.forEach(c=>c.addEventListener("click",ev=>{const t=now();
   const row=ev.target.closest(".bg");if(row&&OK){const lv=(+row.dataset.lv+1)%(row.querySelector(".l3>div").innerHTML.trim()?3:2);row.dataset.lv=lv;return}
-  if(ev.target.closest(".mtip,.mdet,.mch,.xadd,.tbtn,a,.swp,.ftabs,.fgo,.dnut,.dleg,.ebars,.mnav,.fkind,.achips"))return;
+  if(ev.target.closest(".mtip,.mdet,.mch,.xadd,.tbtn,a,.swp,.ftabs,.fgo,.dnut,.dleg,.ebars,.mnav,.fkind,.achips,.sbx"))return; // v223: taps in the Store search bar (incl. the camera and its hidden file input) never close the card
   if(!OK){if(c.dataset.k=="f"){try{localStorage.setItem("f-seen",Date.now())}catch(e){}c.classList.remove("hnew");const nb=c.querySelector(".hnewb");if(nb)nb.remove()}if(c.dataset.k=="f"&&window._fDaily&&window._fDaily())return;OK=c.dataset.k;window.track&&window.track("open","home",{w:"wallet",e:"expenses",s:"store",f:"forsa"}[OK]);TL.tap=t;TL.close=1e9;c.scrollTop=0;return}
   if(OK==c.dataset.k&&t>TL.tap+TL.open&&TL.close>1e8){const go=()=>{TL.close=now()};if(c.scrollTop>4){c.scrollTo({top:0,behavior:"smooth"});setTimeout(go,280)}else go()}}));
  // ---- Forsa: list + swipe mode ----
