@@ -681,7 +681,8 @@ function cards(m){
  return {w,e,s,f,H}}
 // ---------- UI ----------
 let OK="",TL={tap:1e9,open:.42,close:1e9,cd:.34},T0=performance.now();const now=()=>(performance.now()-T0)/1000;
-function start(m,soft){
+function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home heading hidden
+
  // soft restart after a save (Beshr 2026-11-24: no more jumping to the loading screen): one render loop and one set of page-wide listeners at a time
  const GEN=window._gen=(window._gen||0)+1;(window._docL||[]).forEach(([t,f,c])=>document.removeEventListener(t,f,c));window._docL=[];const dAdd=(t,f,c)=>{document.addEventListener(t,f,c);window._docL.push([t,f,c])};OK="";TL.tap=TL.close=1e9;
  const C=cards(m),P=build(m),app=document.getElementById("app");const order=(()=>{try{const o=JSON.parse(localStorage.getItem("s-order")||"null");if(Array.isArray(o)&&o.length==4&&["w","e","s","f"].every(k=>o.includes(k)))return o}catch(e){}return ["w","e","s","f"]})(),y0=144;
@@ -744,7 +745,7 @@ function start(m,soft){
    if(HOME_PHOTOS&&(k=="w"||k=="e")&&f)vz.style.opacity=Math.max(0,1-op*2.5); // tab top tip + chart below replace the header chart (2026-11-25 mix)
    pg.style.top=lerp(h0,FP?44:HOME_PHOTOS&&(k=="w"||k=="e")?118:isB?232:isD?200:186,f?op:0)+"px";
    // v228: the page box and its content fade in together (no empty grey box), and on close the content stays and fades with the shrinking card (no empty navy block)
-   pg.style.opacity=!f?0:closing?ez(cl((op-0.1)/0.5)):ez(cl((since-0.12)/0.25));pg.querySelectorAll(":scope>*").forEach((e,n)=>{const q=!f?0:closing?1:cl((since-0.12)/0.25);e.style.opacity=ez(q);e.style.transform=`translateY(${(1-ez(q))*10}px)`})});
+   pg.style.opacity=!f?0:closing?ez(cl((op-0.05)/0.45)):ez(cl((since-0.12)/0.25));pg.querySelectorAll(":scope>*").forEach((e,n)=>{const q=!f?0:closing?1:cl((since-0.12)/0.25);e.style.opacity=ez(q);e.style.transform=`translateY(${(1-ez(q))*10}px)`})});
   const fade=1-cl(op/0.45);document.querySelector(".srch").style.opacity=fade;document.querySelector(".abar").style.opacity=fade;document.querySelector(".hd").style.opacity=window._fwOn?0:OK=="s"||OK=="f"?1-cl(op/0.25):1;
   const ch=document.getElementById("chip");if(ch){const hc=document.querySelector(`.card[data-k="${HK}"]`),A=HK=="f"?AMB:BLUE,u=t-0.5,v=Math.max(0,u-0.4),g=ez(u/0.4)*(0.7+0.3*Math.cos(2*Math.PI*v/1.2)*Math.exp(-v/1.2)),al=n=>Math.round(Math.min(255,Math.max(0,n*g))).toString(16).padStart(2,"0");
    ch.style.opacity=(u<0||op>0.02)?0:1;ch.style.boxShadow=`0 0 0 1px ${A}88,0 0 ${16*g}px ${A}${al(170)}`;if(op==0)hc.style.boxShadow=`0 0 0 ${1.5*g}px ${A}${al(200)},0 10px ${30*g}px -6px ${A}${al(150)}`;else if(HK!=OK)hc.style.boxShadow="none"}

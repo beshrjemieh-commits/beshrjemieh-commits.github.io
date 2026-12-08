@@ -3,7 +3,7 @@ const fs=require("fs"),path=require("path"),assert=require("assert");
 const app=fs.readFileSync(path.join(__dirname,"../new/app.js"),"utf8"),css=fs.readFileSync(path.join(__dirname,"../new/style.css"),"utf8");
 // 1 close: page content stays visible while the card shrinks (children are not forced to 0 when closing)
 assert.ok(/const q=!f\?0:closing\?1:cl\(/.test(app),"close keeps content visible");
-assert.ok(/pg\.style\.opacity=!f\?0:closing\?ez\(cl\(\(op-0\.1\)\/0\.5\)\)/.test(app),"close fades the page box with the card");
+assert.ok(/pg\.style\.opacity=!f\?0:closing\?ez\(cl\(\(op-0\.05\)\/0\.45\)\)/.test(app),"close fades the page box with the card");
 // 2 open: box and content start together (no stagger delay before the content)
 assert.ok(/:cl\(\(since-0\.12\)\/0\.25\);e\.style\.opacity/.test(app),"open: content fades with its box");
 assert.ok(!/since-0\.2-0\.07\*n/.test(app),"old delayed stagger gone");
@@ -15,4 +15,6 @@ assert.ok(/prefers-reduced-motion:reduce\)\{#fdim,\.hd\{transition:none\}/.test(
 // durations unchanged
 assert.ok(/TL=\{tap:1e9,open:\.42,close:1e9,cd:\.34\}/.test(app),"durations unchanged");
 assert.ok(/CACHE = "wallet-v228"/.test(fs.readFileSync(path.join(__dirname,"../sw.js"),"utf8")),"cache v228");
-console.log("v228 motion: 9/9 ok");
+// Mizan round 2: start() resets _fwOn, so a rebuild (after Today's best deal, or softApply) never leaves .hd at opacity 0
+assert.ok(/function start\(m,soft\)\{window\._fwOn=0;/.test(app),"start() resets _fwOn");
+console.log("v228 motion: 10/10 ok");
