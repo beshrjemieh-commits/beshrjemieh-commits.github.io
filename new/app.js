@@ -805,7 +805,7 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
    q.shift();qAll=qAll.filter(x=>x!==d);d.status=w>0?"saved":"hidden";save(d,d.status);window.track&&window.track(w>0?"save":"hide","forsa",d.kind||"");
    if(w>0){const ke=fc.querySelector(".kempty");if(ke)ke.remove();showKept()}
    FT.forEach((t,i)=>{const b=fc.querySelector(`.ftabs [data-ft="${i}"] span`);if(b)b.textContent=t.list.filter(x=>x.status!="saved"&&x.status!="hidden").length});
-   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}if(dMode==3){toast(w>0?tx("Kept · next tomorrow","انحفظت · الجاية بكرة"):tx("Skipped · next tomorrow","تخطيتها · الجاية بكرة"));setTimeout(()=>{fwShut();try{sessionStorage.removeItem("w-ui")}catch(e){}start(model(m._R),1)},420);return}
+   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}if(dMode==3){toast(w>0?tx("Kept · next tomorrow","انحفظت · الجاية بكرة"):tx("Skipped · next tomorrow","تخطيتها · الجاية بكرة"));setTimeout(()=>{fwEnd();try{sessionStorage.removeItem("w-ui")}catch(e){}start(model(m._R),1)},420);return}
    if(dMode==2){setTimeout(()=>fw.querySelector(".cwb").click(),380);return}setTimeout(()=>{chips();draw();deck.querySelectorAll(".dk").forEach(x=>{x.style.transition="transform .25s cubic-bezier(.3,.6,.2,1)"})},300)};
   fw.querySelector(".sk").onclick=()=>fling(1);fw.querySelector(".sx").onclick=()=>fling(-1);
   const fch=fw.querySelector(".fwch"),cnm=c=>DCAT[c]?tx(DCAT[c][0],DCAT[c][1]):(c=="other"?tx("Other","أخرى"):esc(c.charAt(0).toUpperCase()+c.slice(1)));
@@ -821,11 +821,11 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
   // v229 R1: the Forsa sheet grows out of its card (clip-path from the card rect, physical left/right so AR works) and shrinks back into it. State lives on #fw (_t timer), nothing global except the v228 _fwOn heading flag, which every close path resets.
   const EZ="cubic-bezier(.3,.6,.2,1)",MS=400,fwSrc=()=>{const a=document.querySelector(".card[data-k=f]"),g=fc.querySelector(".fgo");return OK=="f"&&g?g:a};
   const fwRect=()=>{const el=fwSrc(),a=el&&el.getBoundingClientRect(),c=fw.getBoundingClientRect(),k=c.width/fw.offsetWidth||1;if(!a||!a.width||!a.height)return"inset(60% 50% 40% 50% round 14px)";return `inset(${(a.top-c.top)/k}px ${(c.right-a.right)/k}px ${(c.bottom-a.bottom)/k}px ${(a.left-c.left)/k}px round 14px)`};
-  const fwEnd=()=>{clearTimeout(fw._t);fw._t=0;window._fwOn=0;fd.classList.remove("on");fw.classList.remove("on","grow");fw.style.clipPath="";fw.style.transition="";fw.setAttribute("aria-hidden","true")};
-  const fwOpen=()=>{clearTimeout(fw._t);fw.style.transition="none";fw.classList.add("on","grow");fw.setAttribute("aria-hidden","false");if(RMF()){fw.style.clipPath="";fw.classList.remove("grow");return}
+  const fwEnd=()=>{clearTimeout(fw._t);fw._t=0;if(fw.isConnected)window._fwOn=0; /* a stale timer of a replaced #fw must not touch the new sheet's flag */fd.classList.remove("on");fw.classList.remove("on","grow","shut");fw.style.clipPath="";fw.style.opacity="";fw.style.transition="";fw.setAttribute("aria-hidden","true")};
+  const fwOpen=()=>{clearTimeout(fw._t);fw.style.transition="none";fw.style.opacity="";fw.classList.remove("shut");fw.classList.add("on","grow");fw.setAttribute("aria-hidden","false");if(RMF()){fw.style.clipPath="";fw.classList.remove("grow");return}
    fw.style.clipPath=fwRect();fw.offsetWidth;fw.style.transition=`clip-path ${MS}ms ${EZ}`;fw.style.clipPath="inset(0px 0px 0px 0px round 0px)";requestAnimationFrame(()=>fw.classList.remove("grow"))};
   const fwShut=()=>{fd.classList.remove("on");window._fwOn=0;clearTimeout(fw._t);if(RMF()){fwEnd();return}
-   fw.style.transition=`clip-path ${MS}ms ${EZ}`;fw.style.clipPath=fwRect();fw._t=setTimeout(fwEnd,MS+40)}; // timer fallback: no transitionend needed
+   fw.classList.add("shut");fw.style.transition=`clip-path ${MS}ms ${EZ},opacity .26s ease .12s`;fw.style.clipPath=fwRect();fw.style.opacity="0";fw._t=setTimeout(fwEnd,MS+40)}; // content fades out first, the box fades into the real card at the end // timer fallback: no transitionend needed
   const openFw=(list,title,daily)=>{qAll=list.slice();fk=fcat="";chips();dMode=daily;fch.style.display=daily>=2?"none":"";fw.querySelector(".cwt").innerHTML=title;draw();
    const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);fw.style.left=fw.style.right=-off+"px";fd.style.left=fd.style.right=-off+"px";fd.classList.add("on");window._fwOn=1;fwOpen()};
   go.onclick=ev=>{ev.stopPropagation();const l=FT[ti].list.filter(d=>d.status!="saved"&&d.status!="hidden");if(l.length)openFw(l,FT[ti].n,0)};

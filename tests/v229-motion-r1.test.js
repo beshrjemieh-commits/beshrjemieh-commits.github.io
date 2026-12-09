@@ -29,7 +29,7 @@ assert.ok(/fw\._t=setTimeout\(fwEnd,MS\+40\)/.test(shut),"close has a timer fall
 assert.ok(/\.cwb"\)\.onclick=\(\)=>\{fwShut\(\);tab\(ti\)\}/.test(app),"the only user close goes through fwShut");
 assert.ok(/setTimeout\(\(\)=>fw\.querySelector\("\.cwb"\)\.click\(\),380\)/.test(app),"programmatic close (swipe done) clicks .cwb = same path");
 assert.strictEqual((app.match(/fw\.classList\.remove\("on"/g)||[]).length,1,"one place removes .on (fwEnd)");
-assert.ok(/setTimeout\(\(\)=>\{fwShut\(\);try\{sessionStorage.removeItem\("w-ui"\)\}catch\(e\)\{\}start\(model/.test(app),"daily-deal close (dMode 3) goes through fwShut, then rebuilds");
+assert.ok(/setTimeout\(\(\)=>\{fwEnd\(\);try\{sessionStorage.removeItem\("w-ui"\)\}catch\(e\)\{\}start\(model/.test(app),"daily-deal close (dMode 3) calls fwEnd (no timer left on the old #fw), then rebuilds");
 assert.ok(/function start\(m,soft\)\{window\._fwOn=0;/.test(app),"rebuild path resets _fwOn");
 assert.ok(/const fwOpen=\(\)=>\{clearTimeout\(fw\._t\)/.test(app),"re-open cancels a pending close timer (rapid tap)");
 assert.ok(!/window\._fwOn=1[^;]*;[^\n]*window\._fwOn=1/.test(app),"_fwOn set once");
@@ -38,4 +38,9 @@ assert.ok(/app\.innerHTML=`<div id="band"/.test(app)&&/app\.insertAdjacentHTML\(
 // 6 versions
 assert.ok(/CACHE = "wallet-v229"/.test(sw),"sw v229");
 assert.ok(/new\/app\.js\?v=115/.test(idx)&&/new\/style\.css\?v=89/.test(idx),"?v bumped");
+// round 2 (Mizan): stale-timer trap + close finish
+assert.ok(/if\(fw\.isConnected\)window\._fwOn=0/.test(app),"fwEnd resets _fwOn only for a connected #fw (stale timer of a replaced sheet is harmless)");
+assert.ok(!/fwShut\(\);try\{sessionStorage/.test(app),"dMode 3 never arms a close timer on the sheet that start() replaces");
+assert.ok(/fw\.classList\.add\("shut"\)/.test(app)&&/#fw\.shut>\*\{opacity:0/.test(css),"close: sheet content fades out first");
+assert.ok(/opacity \.26s ease \.12s`/.test(app)&&/fw\.style\.opacity="0"/.test(app)&&/fw\.style\.opacity=""/.test(end),"close: box fades into the card at the end, fwEnd restores it");
 console.log("v229 motion R1: all ok");
