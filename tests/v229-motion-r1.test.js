@@ -42,5 +42,5 @@ assert.ok(/new\/app\.js\?v=115/.test(idx)&&/new\/style\.css\?v=89/.test(idx),"?v
 assert.ok(/if\(fw\.isConnected\)window\._fwOn=0/.test(app),"fwEnd resets _fwOn only for a connected #fw (stale timer of a replaced sheet is harmless)");
 assert.ok(!/fwShut\(\);try\{sessionStorage/.test(app),"dMode 3 never arms a close timer on the sheet that start() replaces");
 assert.ok(/fw\.classList\.add\("shut"\)/.test(app)&&/#fw\.shut>\*\{opacity:0/.test(css),"close: sheet content fades out first");
-assert.ok(/opacity \.26s ease \.12s`/.test(app)&&/fw\.style\.opacity="0"/.test(app)&&/fw\.style\.opacity=""/.test(end),"close: box fades into the card at the end, fwEnd restores it");
+assert.ok(/opacity \.26s ease`/.test(app)&&/fw\.style\.opacity="0"/.test(app)&&/fw\.style\.opacity=""/.test(end),"close: box fades into the card at the end, fwEnd restores it");
 console.log("v229 motion R1: all ok");
