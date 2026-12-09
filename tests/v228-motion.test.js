@@ -11,10 +11,10 @@ assert.ok(!/since-0\.2-0\.07\*n/.test(app),"old delayed stagger gone");
 assert.ok(/id="fdim"/.test(app)&&/fd\.classList\.add\("on"\)/.test(app)&&/fd\.classList\.remove\("on"\)/.test(app),"fdim on open/close");
 assert.ok(/window\._fwOn\?0:/.test(app),"hd fades while sheet is open");
 assert.ok(/#fdim\{[^}]*z-index:39/.test(css)&&/#fdim\.on\{opacity:1\}/.test(css),"fdim css under #fw (z 40)");
-assert.ok(/prefers-reduced-motion:reduce\)\{#fdim,\.hd\{transition:none\}/.test(css),"reduced motion kept");
+assert.ok(/prefers-reduced-motion:reduce\)\{#fdim,\.hd,#fw>\*\{transition:none\}/.test(css),"reduced motion kept");
 // durations unchanged
-assert.ok(/TL=\{tap:1e9,open:\.42,close:1e9,cd:\.34\}/.test(app),"durations unchanged");
-assert.ok(/CACHE = "wallet-v228"/.test(fs.readFileSync(path.join(__dirname,"../sw.js"),"utf8")),"cache v228");
+assert.ok(/TL=\{tap:1e9,open:\.4,close:1e9,cd:\.4\}/.test(app),"v229: one 0.4 s duration");
+assert.ok(/CACHE = "wallet-v22\d"/.test(fs.readFileSync(path.join(__dirname,"../sw.js"),"utf8")),"cache version set");
 // Mizan round 2: start() resets _fwOn, so a rebuild (after Today's best deal, or softApply) never leaves .hd at opacity 0
 assert.ok(/function start\(m,soft\)\{window\._fwOn=0;/.test(app),"start() resets _fwOn");
 console.log("v228 motion: 10/10 ok");

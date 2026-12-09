@@ -680,11 +680,13 @@ function cards(m){
  const H={w:livingLeft>0?tx(`${RS}${fmt(livingLeft)} living left`,`باقي المعيشة ${RS}${fmt(livingLeft)}`):"",e:m.todayEx.length?m.todayEx.length==1?tx("1 expense today","مصروف واحد اليوم"):tx(`${m.todayEx.length} expenses today`,`${m.todayEx.length} مصاريف اليوم`):tx("Nothing spent today","ما صرفت شي اليوم"),s:m.list.length?(m.list.length==1?tx("1 item on list","غرض واحد بقائمتك"):tx(`${m.list.length} items on list`,`${m.list.length} أغراض بقائمتك`)):tx("Start a list","ابدأ قائمة"),f:newDeals?(newDeals==1?tx("1 new deal today","صفقة جديدة اليوم"):tx(`${newDeals} new deals today`,`${newDeals} صفقة جديدة اليوم`)):""};
  return {w,e,s,f,H}}
 // ---------- UI ----------
-let OK="",TL={tap:1e9,open:.42,close:1e9,cd:.34},T0=performance.now();const now=()=>(performance.now()-T0)/1000;
+// v229 R1: one 0.4 s curve for the card timeline and the CSS panels (cubic-bezier .3,.6,.2,1, no overshoot)
+const bz=(a,b,c,d)=>x=>{if(x<=0)return 0;if(x>=1)return 1;let lo=0,hi=1,t=x;for(let i=0;i<24;i++){t=(lo+hi)/2;const u=1-t;(3*u*u*t*a+3*u*t*t*c+t*t*t)<x?lo=t:hi=t}const u=1-t;return 3*u*u*t*b+3*u*t*t*d+t*t*t},ezc=bz(.3,.6,.2,1),RMF=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+let OK="",TL={tap:1e9,open:.4,close:1e9,cd:.4},T0=performance.now();const now=()=>(performance.now()-T0)/1000;
 function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home heading hidden
 
  // soft restart after a save (Beshr 2026-11-24: no more jumping to the loading screen): one render loop and one set of page-wide listeners at a time
- const GEN=window._gen=(window._gen||0)+1;(window._docL||[]).forEach(([t,f,c])=>document.removeEventListener(t,f,c));window._docL=[];const dAdd=(t,f,c)=>{document.addEventListener(t,f,c);window._docL.push([t,f,c])};OK="";TL.tap=TL.close=1e9;
+ const GEN=window._gen=(window._gen||0)+1;(window._docL||[]).forEach(([t,f,c])=>document.removeEventListener(t,f,c));window._docL=[];const dAdd=(t,f,c)=>{document.addEventListener(t,f,c);window._docL.push([t,f,c])};OK="";TL.tap=TL.close=1e9;TL.open=TL.cd=RMF()?.01:.4;
  const C=cards(m),P=build(m),app=document.getElementById("app");const order=(()=>{try{const o=JSON.parse(localStorage.getItem("s-order")||"null");if(Array.isArray(o)&&o.length==4&&["w","e","s","f"].every(k=>o.includes(k)))return o}catch(e){}return ["w","e","s","f"]})(),y0=144;
  let vis=0;try{const q=sessionStorage.getItem("w-quick");sessionStorage.removeItem("w-quick");vis=(+localStorage.getItem("s-visit")||0)+(soft||q?0:1);localStorage.setItem("s-visit",vis)}catch(e){}
  const pool=order.filter(k=>C.H[k]),HK=pool.length?pool[vis%pool.length]:"";
@@ -730,7 +732,7 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
   window._offNext=()=>{if(RM||GEN!=window._gen)return;["s","f"].filter(k=>C[k].offers).forEach((k,j)=>setTimeout(()=>{const el=document.querySelector(`#app .card[data-k="${k}"]`);if(!el||OK)return;const c=C[k];c.oi=(c.oi+1)%c.offers.length;show(el,c,c.offers[c.oi])},350+j*400))};clearInterval(window._offT);window._offT=setInterval(()=>{if(!document.hidden&&!OK)window._offNext()},300000)}
  try{document.fonts.ready.then(()=>cardEls.forEach(c=>c._al=null));addEventListener("resize",()=>cardEls.forEach(c=>c._al=null))}catch(e){}
  function render(){if(GEN!=window._gen)return;const t=now();
-  const op=t<TL.tap?0:t<TL.close?ez((t-TL.tap)/TL.open):1-ez((t-TL.close)/TL.cd),closing=t>=TL.close,since=t-TL.tap;
+  const op=t<TL.tap?0:t<TL.close?ezc((t-TL.tap)/TL.open):1-ezc((t-TL.close)/TL.cd),closing=t>=TL.close,since=t-TL.tap;
   cardEls.forEach((c,i)=>{const k=c.dataset.k,f=k==OK,ht=TOPS[i],h0=HH[i],FP=k=="f"||k=="s",PT=FP?0:86,PB=FP?APPH:APPH-20,vz=c.querySelector(".vz2"),pg=c.querySelector(".pg");
    if(f){c.style.top=lerp(ht,PT,op)+"px";c.style.height=lerp(h0,PB-PT,op)+"px";c.style.zIndex=20;c.style.borderRadius=lerp(14,FP?0:22,op)+"px";if(FP){const sc=document.getElementById("app").getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);c.style.left=c.style.right=lerp(16,-off-1,op)+"px";const pd=Math.max(0,off-84)*op;c.style.paddingLeft=c.style.paddingRight=pd?14+pd+"px":"";c.style.setProperty("--cp",pd+"px")};c.style.boxShadow=op>0?`0 20px 40px -20px rgba(0,0,0,${.25*op})`:"none"}
    else{c.style.opacity=closing&&OK?1:1-cl(op/0.45)}
@@ -803,7 +805,7 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
    q.shift();qAll=qAll.filter(x=>x!==d);d.status=w>0?"saved":"hidden";save(d,d.status);window.track&&window.track(w>0?"save":"hide","forsa",d.kind||"");
    if(w>0){const ke=fc.querySelector(".kempty");if(ke)ke.remove();showKept()}
    FT.forEach((t,i)=>{const b=fc.querySelector(`.ftabs [data-ft="${i}"] span`);if(b)b.textContent=t.list.filter(x=>x.status!="saved"&&x.status!="hidden").length});
-   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}if(dMode==3){toast(w>0?tx("Kept · next tomorrow","انحفظت · الجاية بكرة"):tx("Skipped · next tomorrow","تخطيتها · الجاية بكرة"));setTimeout(()=>{fw.classList.remove("on");fw.setAttribute("aria-hidden","true");try{sessionStorage.removeItem("w-ui")}catch(e){}start(model(m._R),1)},420);return}
+   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}if(dMode==3){toast(w>0?tx("Kept · next tomorrow","انحفظت · الجاية بكرة"):tx("Skipped · next tomorrow","تخطيتها · الجاية بكرة"));setTimeout(()=>{fwShut();try{sessionStorage.removeItem("w-ui")}catch(e){}start(model(m._R),1)},420);return}
    if(dMode==2){setTimeout(()=>fw.querySelector(".cwb").click(),380);return}setTimeout(()=>{chips();draw();deck.querySelectorAll(".dk").forEach(x=>{x.style.transition="transform .25s cubic-bezier(.3,.6,.2,1)"})},300)};
   fw.querySelector(".sk").onclick=()=>fling(1);fw.querySelector(".sx").onclick=()=>fling(-1);
   const fch=fw.querySelector(".fwch"),cnm=c=>DCAT[c]?tx(DCAT[c][0],DCAT[c][1]):(c=="other"?tx("Other","أخرى"):esc(c.charAt(0).toUpperCase()+c.slice(1)));
@@ -816,8 +818,16 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
   // Beshr 2026-11-25: liked/skipped deals never come back. Kept in settings/forsa (+ phone cache) so a hunt rewrite can't undo it
   const fSave=()=>{const F=m.fset,ks=Object.keys(F.acted);ks.slice(0,Math.max(0,ks.length-400)).forEach(k=>delete F.acted[k]);m._R.set.forsa=F;try{saveCache(m._R)}catch(e){}put("settings","forsa",F).catch(()=>{})};
   const fAct=(id,st)=>{m.fset.acted[id]=st;const r=m._R.by.deals.find(x=>x.id==id);if(r)r.status=st;fSave()};
+  // v229 R1: the Forsa sheet grows out of its card (clip-path from the card rect, physical left/right so AR works) and shrinks back into it. State lives on #fw (_t timer), nothing global except the v228 _fwOn heading flag, which every close path resets.
+  const EZ="cubic-bezier(.3,.6,.2,1)",MS=400,fwSrc=()=>{const a=document.querySelector(".card[data-k=f]"),g=fc.querySelector(".fgo");return OK=="f"&&g?g:a};
+  const fwRect=()=>{const el=fwSrc(),a=el&&el.getBoundingClientRect(),c=fw.getBoundingClientRect(),k=c.width/fw.offsetWidth||1;if(!a||!a.width||!a.height)return"inset(60% 50% 40% 50% round 14px)";return `inset(${(a.top-c.top)/k}px ${(c.right-a.right)/k}px ${(c.bottom-a.bottom)/k}px ${(a.left-c.left)/k}px round 14px)`};
+  const fwEnd=()=>{clearTimeout(fw._t);fw._t=0;window._fwOn=0;fd.classList.remove("on");fw.classList.remove("on","grow");fw.style.clipPath="";fw.style.transition="";fw.setAttribute("aria-hidden","true")};
+  const fwOpen=()=>{clearTimeout(fw._t);fw.style.transition="none";fw.classList.add("on","grow");fw.setAttribute("aria-hidden","false");if(RMF()){fw.style.clipPath="";fw.classList.remove("grow");return}
+   fw.style.clipPath=fwRect();fw.offsetWidth;fw.style.transition=`clip-path ${MS}ms ${EZ}`;fw.style.clipPath="inset(0px 0px 0px 0px round 0px)";requestAnimationFrame(()=>fw.classList.remove("grow"))};
+  const fwShut=()=>{fd.classList.remove("on");window._fwOn=0;clearTimeout(fw._t);if(RMF()){fwEnd();return}
+   fw.style.transition=`clip-path ${MS}ms ${EZ}`;fw.style.clipPath=fwRect();fw._t=setTimeout(fwEnd,MS+40)}; // timer fallback: no transitionend needed
   const openFw=(list,title,daily)=>{qAll=list.slice();fk=fcat="";chips();dMode=daily;fch.style.display=daily>=2?"none":"";fw.querySelector(".cwt").innerHTML=title;draw();
-   const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);fw.style.left=fw.style.right=-off+"px";fd.style.left=fd.style.right=-off+"px";fd.classList.add("on");window._fwOn=1;fw.classList.add("on");fw.setAttribute("aria-hidden","false")};
+   const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);fw.style.left=fw.style.right=-off+"px";fd.style.left=fd.style.right=-off+"px";fd.classList.add("on");window._fwOn=1;fwOpen()};
   go.onclick=ev=>{ev.stopPropagation();const l=FT[ti].list.filter(d=>d.status!="saved"&&d.status!="hidden");if(l.length)openFw(l,FT[ti].n,0)};
   // Beshr 2026-11-25: tapping Forsa on Home opens the single best match right now (the next best once that one is swiped); after it, the normal Forsa page
   // Beshr 2026-11-25: once a day the first Forsa tap on Home shows today's best deal to keep or skip; other taps open Forsa
@@ -825,7 +835,7 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
   window._pushDeal=id=>{const d=m.deals.find(x=>String(x.id)==String(id));if(!d||d.status=="saved"||d.status=="hidden")return false;openFw([d].concat(FT[0].list.filter(x=>x!==d&&x.status!="saved"&&x.status!="hidden")),FT[0].n,0);return true};
   window._fDaily=()=>{const b=bestDeal(m);if(!b||(dVerdict(b)||{}).c=="#DC2626"||m.fset.daily==m.today)return false;m.fset.daily=m.today;fSave();window.track&&window.track("daily","forsa",b.kind||"");openFw([b],PH("sparkle")+" "+tx("Today's best deal","أفضل صفقة اليوم"),3);return true};
   window._fBest=()=>{const b=bestDeal(m);if(b)openFw([b],tx("Best match now","أفضل لقطة الحين"),2)};
-  fw.querySelector(".cwb").onclick=()=>{fd.classList.remove("on");window._fwOn=0;fw.classList.remove("on");fw.setAttribute("aria-hidden","true");tab(ti)};
+  fw.querySelector(".cwb").onclick=()=>{fwShut();tab(ti)};
   let x0=null,dx=0,top=null;
   deck.addEventListener("pointerdown",e=>{if(e.target.closest(".dkmore"))return;top=[...deck.querySelectorAll(".dk")].pop();if(!top)return;x0=e.clientX;dx=0;top.style.transition="none";deck.setPointerCapture(e.pointerId)});
   deck.addEventListener("pointermove",e=>{if(x0==null)return;dx=e.clientX-x0;top.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;top.querySelector(".keep").style.opacity=cl(dx/90);top.querySelector(".drop").style.opacity=cl(-dx/90)});

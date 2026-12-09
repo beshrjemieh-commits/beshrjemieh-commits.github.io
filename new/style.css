@@ -192,11 +192,12 @@ body{background:linear-gradient(#16365E,#0F2A4A);color:#0F172A}
 .fgo .ph{width:22px;height:22px;color:#F59E0B}.fgo:disabled{opacity:.45}
 .fopen{display:inline-block;padding:6px 14px;border-radius:14px;background:#EFF6FF;color:#2563EB;font-size:14px;font-weight:600;text-decoration:none}
 .drow .pimg{object-fit:contain;background:#fff;box-shadow:0 0 0 .5px #E2E8F0}
-#fw{position:absolute;inset:0;background:#FFFBEB;z-index:40;display:flex;flex-direction:column;transform:translateY(104%);transition:transform .4s cubic-bezier(.3,.6,.2,1)}
-#fw.on{transform:none}#fw .cwh{background:#FFFBEB}
+#fw{position:absolute;inset:0;background:#FFFBEB;z-index:40;display:flex;flex-direction:column;visibility:hidden}
+#fw.on{visibility:visible}#fw .cwh{background:#FFFBEB}
+#fw.grow>*{opacity:0}#fw>*{transition:opacity .22s .12s}
 .swh{text-align:center;color:#92400E;font-size:13px;margin:10px 0 0}
-#cw,#fw{visibility:hidden;transition:transform .38s cubic-bezier(.3,.6,.2,1),visibility 0s .38s}
-#cw.on,#fw.on{visibility:visible;transition:transform .38s cubic-bezier(.3,.6,.2,1),visibility 0s}
+#cw{visibility:hidden;transition:transform .38s cubic-bezier(.3,.6,.2,1),visibility 0s .38s}
+#cw.on{visibility:visible;transition:transform .38s cubic-bezier(.3,.6,.2,1),visibility 0s}
 /* Forsa swipe window: one big centred card (2026-11-24) */
 #fw .swp{flex:1;min-height:0;padding:8px 16px 18px}
 #fw .deck{flex:1;min-height:0;height:auto;position:relative}
@@ -699,5 +700,5 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 /* v225 (Beshr 8 Dec): Store names show up to 3 lines so the key word (Labneh, Whole, Laban) is not cut */
 
 /* v228: Home dims under the Forsa sheet; the Home heading fades out instead of overlapping the sheet header */
-#fdim{position:absolute;inset:0;background:rgba(15,42,74,.5);opacity:0;pointer-events:none;z-index:39;transition:opacity .4s ease}#fdim.on{opacity:1}.hd{transition:opacity .25s}
-@media (prefers-reduced-motion:reduce){#fdim,.hd{transition:none}}
+#fdim{position:absolute;inset:0;background:rgba(15,42,74,.5);opacity:0;pointer-events:none;z-index:39;transition:opacity .4s cubic-bezier(.3,.6,.2,1)}#fdim.on{opacity:1}.hd{transition:opacity .25s}
+@media (prefers-reduced-motion:reduce){#fdim,.hd,#fw>*{transition:none}}
