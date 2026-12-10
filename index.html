@@ -539,8 +539,9 @@ form.card .logform{row-gap:11px!important}
       <p class="sub" style="margin:2px 0 8px">Rename, remove or add categories. Removed ones keep their past entries.</p>
       <div id="ceList" style="display:flex;flex-direction:column;gap:6px"></div>
       <div class="logform" style="margin-top:10px">
-        <div class="field"><label for="ceName">New category</label><input id="ceName" maxlength="40" placeholder="e.g. Gym, Kids school"></div>
-        <div class="field"><label for="ceGroup">Group</label><select id="ceGroup"><option>Must pay</option><option>Living</option><option selected>Personal</option><option>Saving</option></select></div>
+        <div class="field"><label for="ceName">New expected expense</label><input id="ceName" maxlength="40" placeholder="e.g. Groceries, Gym"></div>
+        <div class="field"><label for="ceAmt">Expected per month (SAR)</label><input id="ceAmt" type="number" inputmode="decimal" min="0" placeholder="e.g. 910"></div>
+        <div class="field"><label for="ceGroup">Type</label><select id="ceGroup"><option value="Must pay">Must pay (fixed bill)</option><option value="Living" selected>Expected (not a must)</option><option value="Personal">Personal</option><option value="Saving">Saving</option></select></div>
       </div>
       <div class="row" style="gap:6px;margin-top:8px"><button class="btn" type="button" id="ceAdd">+ Add</button><span style="flex:1"></span><button class="btn" type="button" id="ceCancel">Cancel</button><button class="btn primary" type="button" id="ceSave" style="width:auto!important;flex:0 0 auto">Save</button></div>
     </div>
@@ -1452,18 +1453,18 @@ setTimeout(function(){
 let ceDraft=null;
 function ceRender(){ const box=document.getElementById("ceList");
   const rows=ALL_ITEMS.filter(i=>!ceDraft.hidden.includes(i.k)).map(i=>{ const nm=(ceDraft.names[i.k]&&ceDraft.names[i.k].n)||i.n; return `<div class="row" style="gap:6px;align-items:center"><i style="width:9px;height:9px;border-radius:2px;background:${i.c};flex:0 0 9px"></i><input data-ren="${esc(i.k)}" value="${esc(nm)}" maxlength="60" style="flex:1;min-width:0;height:36px"><button class="del" type="button" data-rm="${esc(i.k)}" aria-label="Remove ${esc(nm)}">✕</button></div>`; });
-  const added=ceDraft.added.filter(a=>!ALL_ITEMS.some(i=>i.k===a.k)).map(a=>`<div class="row" style="gap:6px;align-items:center"><i style="width:9px;height:9px;border-radius:2px;background:#888;flex:0 0 9px"></i><input data-ren="${esc(a.k)}" value="${esc(a.n)}" maxlength="60" style="flex:1;min-width:0;height:36px"><button class="del" type="button" data-rm="${esc(a.k)}">✕</button></div>`);
+  const added=ceDraft.added.filter(a=>!ALL_ITEMS.some(i=>i.k===a.k)).map(a=>`<div class="row" style="gap:6px;align-items:center"><i style="width:9px;height:9px;border-radius:2px;background:#888;flex:0 0 9px"></i><input data-ren="${esc(a.k)}" value="${esc(a.n)}" maxlength="60" style="flex:1;min-width:0;height:36px"><input data-amt="${esc(a.k)}" type="number" inputmode="decimal" min="0" value="${Number(a.plan)||""}" placeholder="SAR/mo" aria-label="Expected per month" style="width:84px;height:36px"><button class="del" type="button" data-rm="${esc(a.k)}">✕</button></div>`);
   const hid=ALL_ITEMS.filter(i=>ceDraft.hidden.includes(i.k)).map(i=>`<button class="chip" type="button" data-back="${esc(i.k)}">↺ ${esc((ceDraft.names[i.k]&&ceDraft.names[i.k].n)||i.n)}</button>`);
   box.innerHTML=rows.concat(added).join("")+(hid.length?`<div class="sub" style="margin-top:6px">Removed (tap to bring back):</div><div class="chips">${hid.join("")}</div>`:"");
 }
 document.getElementById("editCats").addEventListener("click",()=>{ ceDraft=JSON.parse(JSON.stringify(CARDS)); ceDraft.added=ceDraft.added||[]; ceDraft.hidden=ceDraft.hidden||[]; ceDraft.names=ceDraft.names||{}; ceRender(); document.getElementById("catEditor").hidden=false; });
 document.getElementById("ceCancel").addEventListener("click",()=>{ document.getElementById("catEditor").hidden=true; });
-document.getElementById("ceList").addEventListener("input",e=>{ const k=e.target.dataset.ren; if(!k) return; const v=e.target.value.trim(); const a=ceDraft.added.find(x=>x.k===k); if(a){ a.n=v; a.s=v; } else ceDraft.names[k]={n:v,s:v.replace(/\s*\(.*$/,"")||v}; });
+document.getElementById("ceList").addEventListener("input",e=>{ const ak=e.target.dataset.amt; if(ak){ const x=ceDraft.added.find(y=>y.k===ak); if(x) x.plan=Math.max(0,Math.round(Number(e.target.value)||0)); return; } const k=e.target.dataset.ren; if(!k) return; const v=e.target.value.trim(); const a=ceDraft.added.find(x=>x.k===k); if(a){ a.n=v; a.s=v; } else ceDraft.names[k]={n:v,s:v.replace(/\s*\(.*$/,"")||v}; });
 document.getElementById("ceList").addEventListener("click",e=>{ const r=e.target.closest("[data-rm]"), b=e.target.closest("[data-back]");
   if(r){ const k=r.dataset.rm; const a=ceDraft.added.findIndex(x=>x.k===k); if(a>=0 && !ALL_ITEMS.some(i=>i.k===k)) ceDraft.added.splice(a,1); else if(!ceDraft.hidden.includes(k)) ceDraft.hidden.push(k); ceRender(); }
   if(b){ ceDraft.hidden=ceDraft.hidden.filter(k=>k!==b.dataset.back); ceRender(); } });
 document.getElementById("ceAdd").addEventListener("click",()=>{ const n=document.getElementById("ceName").value.trim(); if(!n) return; const g=document.getElementById("ceGroup").value;
-  ceDraft.added.push({k:"c"+Date.now().toString(36),n,s:n,g,daily:g!=="Saving"&&g!=="Must pay"?true:g==="Must pay"}); document.getElementById("ceName").value=""; ceRender(); });
+  const amt=Math.max(0,Math.round(Number(document.getElementById("ceAmt").value)||0)); ceDraft.added.push({k:"c"+Date.now().toString(36),n,s:n,g,plan:amt,daily:g!=="Saving"&&g!=="Must pay"?true:g==="Must pay"}); document.getElementById("ceName").value=""; document.getElementById("ceAmt").value=""; ceRender(); });
 document.getElementById("ceSave").addEventListener("click",async()=>{ ceDraft.names=Object.fromEntries(Object.entries(ceDraft.names).filter(([k,v])=>v&&v.n));
   try{ localStorage.setItem("w-cards",JSON.stringify(ceDraft)); }catch(e){}
   try{ if(db) await db.doc("settings/cards").set(ceDraft); }catch(e){}
