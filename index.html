@@ -470,6 +470,12 @@ form.card .logform{row-gap:11px!important}
 
   <div class="view" id="viewPlan" role="tabpanel" aria-labelledby="tabPlan">
 
+  <!-- UNREGISTERED PAYMENTS (held back from other banks/accounts) -->
+  <section id="unregSec" hidden>
+    <div><h2>Unregistered payments</h2><p class="sub">From a bank or card you haven't registered. Register it, or add once, or dismiss.</p></div>
+    <div class="card" id="unregList"></div>
+  </section>
+
   <!-- DAILY LOG -->
   <section id="log">
     <div><h2>Add a cost</h2><p class="sub">Takes 10 seconds. Try to add everything, even small things.</p></div>
@@ -584,8 +590,9 @@ form.card .logform{row-gap:11px!important}
       <form class="card" id="startForm" novalidate>
         <div class="logform">
           <div class="field"><label for="stCash">Cash on hand (SAR)</label><input id="stCash" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
-          <div class="field"><label for="stBank">Bank balance (SAR)</label><input id="stBank" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>
         </div>
+        <div id="stBanks" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+        <button class="btn" type="button" id="stAddBank" style="margin-top:8px;min-height:32px;height:32px;padding:0 12px;font-size:13px;border-radius:999px">＋ Add a bank</button>
         <div class="row"><span class="status" id="stStatus"></span><button class="btn primary" id="stSave" type="submit" disabled>Save starting point</button></div>
       </form>
       </div>
@@ -1059,7 +1066,21 @@ function getBanks(){ try{ const a=JSON.parse(localStorage.getItem("w-banks")||"[
 function setBanks(a){ try{ localStorage.setItem("w-banks",JSON.stringify(a)); }catch(e){} }
 function bankKnown(it){ const reg=getBanks(); if(!reg.length||!it.bank) return true; // nothing registered yet (or bank not recognised): old behaviour
   return reg.some(r=>r.bank===it.bank.key && (!r.last4 || !it.acct || r.last4===it.acct)); }
-function registerBank(it){ const reg=getBanks(); if(!reg.some(r=>r.bank===it.bank.key&&r.last4===(it.acct||""))){ reg.push({bank:it.bank.key,last4:it.acct||""}); setBanks(reg); } }
+function registerBank(it){ const reg=getBanks(); if(!reg.some(r=>r.bank===it.bank.key&&r.last4===(it.acct||""))){ reg.push({bank:it.bank.key,last4:it.acct||""}); setBanks(reg); }  try{ renderUnreg(); }catch(e){} }
+/* saved list of payments from unregistered banks/accounts (this device) */
+function getUnreg(){ try{ const a=JSON.parse(localStorage.getItem("w-unreg")||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function setUnreg(a){ try{ localStorage.setItem("w-unreg",JSON.stringify(a.slice(-50))); }catch(e){} renderUnreg(); }
+function unregAdd(it){ const a=getUnreg(), id=[it.amount,it.date,it.merchant,it.acct].join("|"); if(a.some(x=>x.id===id)) return;
+  a.push({id,amount:it.amount,date:it.date,merchant:it.merchant||"",cat:it.cat,bank:it.bank?it.bank.key:"",bankName:it.bank?it.bank.name:"",acct:it.acct||""}); setUnreg(a); }
+function renderUnreg(){ const sec=document.getElementById("unregSec"), box=document.getElementById("unregList"); if(!sec||!box) return;
+  const a=getUnreg().filter(x=>!x.bank||!bankKnown({bank:{key:x.bank},acct:x.acct})); // drop ones whose bank got registered meanwhile? keep list honest
+  sec.hidden=!a.length; box.innerHTML=a.map(x=>`<div class="smsrow"><span></span><label class="meta"><span class="num">${Number(x.amount).toLocaleString("en-US",{maximumFractionDigits:2})} SAR</span><small>${esc(x.merchant||"Shop not found")} · ${esc(x.date||"")}</small><small>${esc(x.bankName||"Bank not recognised")}${x.acct?" ••"+esc(x.acct):""}</small></label><span class="ctl"><button class="btn" type="button" data-ur="${esc(x.id)}">Register &amp; add</button> <button class="btn" type="button" data-ua="${esc(x.id)}">Add once</button> <button class="btn" type="button" data-ud="${esc(x.id)}">Dismiss</button></span></div>`).join(""); }
+document.addEventListener("click", async e=>{
+  const b=e.target.closest("[data-ur],[data-ua],[data-ud]"); if(!b) return; const id=b.dataset.ur||b.dataset.ua||b.dataset.ud; const all=getUnreg(); const x=all.find(y=>y.id===id); if(!x) return;
+  if(!b.dataset.ud){ if(!db) return; if(b.dataset.ur&&x.bank){ registerBank({bank:{key:x.bank},acct:x.acct}); }
+    try{ await db.collection("expenses").add({date:x.date||ymd(new Date()), amount:Math.round(x.amount*100)/100, cat:x.cat, note:(x.merchant||"Bank SMS").slice(0,120), createdAt:Date.now()}); }catch(err){ return; } }
+  setUnreg(all.filter(y=>y.id!==id)); });
+setTimeout(()=>{ try{ renderUnreg(); }catch(e){} },300);
 function sortChips(){ const n={}; (typeof entries!=="undefined"?entries:[]).forEach(e=>{ n[e.cat]=(n[e.cat]||0)+1; });
   ["chips","smsChips"].forEach(id=>{ const box=document.getElementById(id); if(!box) return; const bs=[...box.querySelectorAll(".chip")];
     bs.sort((a,b)=>(a.dataset.k==="auto"?-1:0)-(b.dataset.k==="auto"?-1:0) || (n[b.dataset.k]||0)-(n[a.dataset.k]||0) || LOG_CATS.indexOf(a.dataset.k)-LOG_CATS.indexOf(b.dataset.k)).forEach(b=>box.appendChild(b)); }); }
@@ -1090,6 +1111,7 @@ function readSms(){
     smsSay("✓ Read from the bank message. Check it, then tap Add cost.");
     return;
   }
+  smsItems.filter(x=>!x.reg).forEach(x=>unregAdd(x)); // keep held-back payments in the saved list
   if(!smsItems.length){ smsSay(skipped?"No payment found in this text (no amount, or money coming in).":"", true); renderSms(); return; }
   smsSay(`Found ${smsItems.length} payments` + (skipped?`, skipped ${skipped}.`:"."));
   renderSms();
@@ -1943,7 +1965,7 @@ function renderBalance(){
     document.getElementById("balOut").textContent = sar((typeof entries!=="undefined"?entries:[]).filter(r).reduce((a,x)=>a+x.amount,0)); }
   { const last=(typeof entries!=="undefined"?entries:[]).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt)[0];
     document.getElementById("balLast").textContent = last ? `Latest: ${sar(last.amount)} · ${(BY[last.cat]||{s:"Other"}).s}${last.note?" · "+last.note:""}` : ""; }
-  document.getElementById("balNote").textContent = balStart ? `Counting from ${balStart.asOf} (cash ${sar(balStart.cash)}, bank ${sar(balStart.bank)}).` : "Set your starting point below so this matches your real money.";
+  document.getElementById("balNote").textContent = balStart ? `Counting from ${balStart.asOf} (cash ${sar(balStart.cash)}${balStart.banks.length?balStart.banks.map(b=>`, ${b.name}${b.last4?" ••"+b.last4:""} ${sar(b.amount)}`).join(""):`, bank ${sar(balStart.bank)}`}).` : "Set your starting point below so this matches your real money.";
   const box = document.getElementById("inList");
   const list = income.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
   box.innerHTML = list.length ? list.map(x=>`<div class="entry"><span class="dot" style="background:var(--accent)"></span><span class="what">${esc((IN_TYPES.find(t=>t[0]===x.type)||[0,"Other"])[1])}${x.note?` <small>${esc(x.note)}</small>`:""}<small>${esc(x.date)}${afterStart(x)?"":" · before starting point"}</small></span><span class="num diff-down">+${sar(x.amount)}</span><button class="del" type="button" data-indel="${esc(x.id)}" aria-label="Delete">Delete</button></div>`).join("") : '<div class="empty">Nothing added yet.</div>';
@@ -1965,21 +1987,33 @@ document.getElementById("inForm").addEventListener("submit", async e=>{
   catch(err){ inStatus("Couldn't save. Try again.", true); }
   btn.disabled=false;
 });
+function bankRowHtml(r){ r=r||{};
+  const opts=BANK_DEFS.map(d=>`<option value="${d[0]}"${r.key===d[0]?" selected":""}>${esc(d[1])}</option>`).join("");
+  return `<div class="bankrow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="bkSel" aria-label="Bank" style="flex:2;min-width:120px;min-height:40px">${opts}</select><input class="bkLast" inputmode="numeric" maxlength="4" placeholder="Last 4" aria-label="Last 4 digits of account" style="flex:1;min-width:70px;min-height:40px" value="${esc(r.last4||"")}"><input class="bkAmt" type="number" inputmode="decimal" step="0.01" placeholder="Balance" aria-label="Balance in SAR" style="flex:1.4;min-width:90px;min-height:40px" value="${r.amount!=null?esc(String(r.amount)):""}"><button class="del" type="button" data-bkdel aria-label="Remove bank">✕</button></div>`; }
+function fillBankRows(list){ const box=document.getElementById("stBanks"); box.innerHTML=(list&&list.length?list:[{}]).map(bankRowHtml).join(""); }
+document.getElementById("stAddBank").addEventListener("click",()=>{ document.getElementById("stBanks").insertAdjacentHTML("beforeend",bankRowHtml()); });
+document.getElementById("stBanks").addEventListener("click",e=>{ const d=e.target.closest("[data-bkdel]"); if(d) d.closest(".bankrow").remove(); });
+fillBankRows([]);
 document.getElementById("startForm").addEventListener("submit", async e=>{
   e.preventDefault(); if(!db) return;
-  const cE=document.getElementById("stCash"), bE=document.getElementById("stBank");
-  const st=document.getElementById("stStatus");
-  if(cE.value.trim()===""||bE.value.trim()===""){ st.textContent="Enter both cash and bank (0 if none)."; st.className="status err"; (cE.value.trim()===""?cE:bE).focus(); return; }
-  const cash=parseFloat(cE.value)||0, bank=parseFloat(bE.value)||0;
-  try{ await db.doc("settings/balance").set({cash:Math.round(cash*100)/100, bank:Math.round(bank*100)/100, asOf:ymd(new Date()), at:Date.now()});
-    st.textContent="Saved. Your balance now counts from this moment."; st.className="status"; cE.value=""; bE.value=""; }
+  const cE=document.getElementById("stCash"), st=document.getElementById("stStatus");
+  if(cE.value.trim()===""){ st.textContent="Enter your cash (0 if none)."; st.className="status err"; cE.focus(); return; }
+  const cash=parseFloat(cE.value)||0;
+  const banks=[...document.querySelectorAll("#stBanks .bankrow")].map(r=>{ const k=r.querySelector(".bkSel").value, d=BANK_DEFS.find(x=>x[0]===k);
+    return {key:k, name:d?d[1]:k, last4:r.querySelector(".bkLast").value.replace(/\D/g,"").slice(0,4), amount:Math.round((parseFloat(r.querySelector(".bkAmt").value)||0)*100)/100}; })
+    .filter(x=>x.amount!==0||x.last4);
+  const bank=banks.reduce((a,x)=>a+x.amount,0);
+  try{ await db.doc("settings/balance").set({cash:Math.round(cash*100)/100, bank:Math.round(bank*100)/100, banks, asOf:ymd(new Date()), at:Date.now()});
+    setBanks(banks.map(x=>({bank:x.key,last4:x.last4})));
+    st.textContent="Saved. Your balance now counts from this moment."; st.className="status"; cE.value=""; }
   catch(err){ st.textContent="Couldn't save. Try again."; st.className="status err"; }
 });
 function connectBalance(){
   db.doc("settings/balance").onSnapshot(d=>{
     const x = d && d.exists ? (d.data()||{}) : null;
-    balStart = x ? {cash:Number(x.cash)||0, bank:Number(x.bank)||0, asOf:String(x.asOf||"0000-00-00"), at:Number(x.at)||0} : null;
+    balStart = x ? {cash:Number(x.cash)||0, bank:Number(x.bank)||0, banks:Array.isArray(x.banks)?x.banks:[], asOf:String(x.asOf||"0000-00-00"), at:Number(x.at)||0} : null;
     document.getElementById("stSave").disabled=false;
+    if(balStart&&balStart.banks.length&&!document.getElementById("stBanks").contains(document.activeElement)) fillBankRows(balStart.banks);
     renderBalance();
   }, ()=>{});
   db.collection("income").onSnapshot(snap=>{
@@ -2252,7 +2286,7 @@ document.getElementById("salV").addEventListener("click", async ()=>{
 <script>(function(){ const b=document.getElementById("stToggle"), box=document.getElementById("stBox"); if(!b||!box) return;
   b.addEventListener("click",()=>{ const open=box.hidden; box.hidden=!open; b.setAttribute("aria-expanded",String(open)); b.textContent=T(open?"✕ Close":"🏁 Starting point"); }); })();</script>
 <script>/* start fresh: empty every search / entry box when the app opens or comes back after a while */
-(function(){ function clear(){ ["gSearch","fSearch","pSearch","smsIn","fAmount","fAmount2","fNote","fNote2","stCash","stBank","inAmt","inNote","gName","gTarget","pPrice","pSize","ceName","daName","daAmt"].forEach(id=>{ const el=document.getElementById(id); if(!el||el===document.activeElement) return; if(el.value){ el.value=""; if(el.tagName==="TEXTAREA") el.style.height=""; } });
+(function(){ function clear(){ ["gSearch","fSearch","pSearch","smsIn","fAmount","fAmount2","fNote","fNote2","stCash","inAmt","inNote","gName","gTarget","pPrice","pSize","ceName","daName","daAmt"].forEach(id=>{ const el=document.getElementById(id); if(!el||el===document.activeElement) return; if(el.value){ el.value=""; if(el.tagName==="TEXTAREA") el.style.height=""; } });
     const r=document.getElementById("gsRes"); if(r) r.hidden=true; }
   setTimeout(clear,0); window.addEventListener("pageshow",e=>{ if(e.persisted) clear(); });
   let hidAt=0; document.addEventListener("visibilitychange",()=>{ if(document.hidden) hidAt=Date.now(); else if(hidAt && Date.now()-hidAt>5*60e3) clear(); }); })();
