@@ -1466,6 +1466,7 @@ document.getElementById("ceList").addEventListener("click",e=>{ const r=e.target
 document.getElementById("ceAdd").addEventListener("click",()=>{ const n=document.getElementById("ceName").value.trim(); if(!n) return; const g=document.getElementById("ceGroup").value;
   const amt=Math.max(0,Math.round(Number(document.getElementById("ceAmt").value)||0)); ceDraft.added.push({k:"c"+Date.now().toString(36),n,s:n,g,plan:amt,daily:g!=="Saving"&&g!=="Must pay"?true:g==="Must pay"}); document.getElementById("ceName").value=""; document.getElementById("ceAmt").value=""; ceRender(); });
 document.getElementById("ceSave").addEventListener("click",async()=>{ ceDraft.names=Object.fromEntries(Object.entries(ceDraft.names).filter(([k,v])=>v&&v.n));
+  try{ ceDraft.added.forEach(a=>{ if(!a||!a.k||ALL_ITEMS.some(i=>i.k===a.k)) return; state[a.k]=Object.assign({now:0},state[a.k]||{},{plan:Number(a.plan)||0}); }); localStorage.setItem("w-money-plan-v1",JSON.stringify(state)); if(db) await db.doc("settings/plan").set({items:JSON.parse(JSON.stringify(state))}); }catch(e){}
   try{ localStorage.setItem("w-cards",JSON.stringify(ceDraft)); }catch(e){}
   try{ if(db) await db.doc("settings/cards").set(ceDraft); }catch(e){}
   try{ sessionStorage.setItem("w-cards-reload","1"); }catch(e){}
