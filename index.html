@@ -584,6 +584,7 @@ form.card .logform{row-gap:11px!important}
     <section>
       <div><h2>Your money right now</h2><p class="sub">Starts from the cash and bank money you have, adds every bit of money that comes in, and takes away every cost you log in Expenses.</p></div>
       <div class="balhero"><span class="hrow" style="justify-content:center"><span class="tag" style="font-size:14px;font-weight:600">Current balance</span></span><span class="v" id="balNow">–</span></div>
+      <div class="balgrid" id="balAcc" hidden></div>
       <div style="display:flex;justify-content:center;margin-top:-4px"><button class="btn" type="button" id="stToggle" aria-expanded="false" style="min-height:30px;height:30px;padding:0 12px;font-size:12px;border-radius:999px">🏁 Starting point</button></div>
       <div id="stBox" hidden style="display:flex;flex-direction:column;gap:8px">
         <p class="tag" style="margin:0">Count the cash in your wallet and check your bank app, then save. Do this again any time to reset the balance to the real number.</p>
@@ -1966,6 +1967,9 @@ function renderBalance(){
   { const last=(typeof entries!=="undefined"?entries:[]).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt)[0];
     document.getElementById("balLast").textContent = last ? `Latest: ${sar(last.amount)} · ${(BY[last.cat]||{s:"Other"}).s}${last.note?" · "+last.note:""}` : ""; }
   document.getElementById("balNote").textContent = balStart ? `Counting from ${balStart.asOf} (cash ${sar(balStart.cash)}${balStart.banks.length?balStart.banks.map(b=>`, ${b.name}${b.last4?" ••"+b.last4:""} ${sar(b.amount)}`).join(""):`, bank ${sar(balStart.bank)}`}).` : "Set your starting point below so this matches your real money.";
+  { const acc=document.getElementById("balAcc"); // cash and each bank, as set in Starting point
+    if(acc){ acc.hidden=!balStart; if(balStart){ const rows=[["Cash",balStart.cash]].concat(balStart.banks.length?balStart.banks.map(b=>[b.name+(b.last4?" ••"+b.last4:""),b.amount]):[["Bank",balStart.bank]]);
+      acc.innerHTML=rows.map(r=>`<div class="tile"><span class="tag">${esc(String(r[0]))}</span><span class="v">${sar(Number(r[1])||0)}</span></div>`).join(""); } } }
   const box = document.getElementById("inList");
   const list = income.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
   box.innerHTML = list.length ? list.map(x=>`<div class="entry"><span class="dot" style="background:var(--accent)"></span><span class="what">${esc((IN_TYPES.find(t=>t[0]===x.type)||[0,"Other"])[1])}${x.note?` <small>${esc(x.note)}</small>`:""}<small>${esc(x.date)}${afterStart(x)?"":" · before starting point"}</small></span><span class="num diff-down">+${sar(x.amount)}</span><button class="del" type="button" data-indel="${esc(x.id)}" aria-label="Delete">Delete</button></div>`).join("") : '<div class="empty">Nothing added yet.</div>';
