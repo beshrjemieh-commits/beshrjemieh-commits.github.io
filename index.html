@@ -1984,7 +1984,12 @@ function renderBalance(){
     if(acc){ acc.hidden=!balStart; if(balStart){ const rows=[["Cash",balStart.cash]].concat(balStart.banks.length?balStart.banks.map(b=>[b.name+(b.last4?" ••"+b.last4:""),b.amount]):[["Bank",balStart.bank]]);
       const spent=id=>(typeof entries!=="undefined"?entries:[]).filter(x=>x.src===id&&afterStart(x)).reduce((a,x)=>a+x.amount,0);
       const ids=["cash"].concat(balStart.banks.length?balStart.banks.map(srcId):[null]);
-      acc.innerHTML=rows.map((r,i)=>`<div class="tile"><span class="tag">${esc(String(r[0]))}</span><span class="v">${sar((Number(r[1])||0)-(ids[i]?spent(ids[i]):0))}</span></div>`).join(""); } } }
+      const known=ids.filter(Boolean), allOut=(typeof entries!=="undefined"?entries:[]).filter(afterStart);
+      // money not tied to an account: income, plus spending marked "Not sure" or tied to a removed bank, so tiles add up to the balance
+      const loose=income.filter(afterStart).reduce((a,x)=>a+x.amount,0)-allOut.filter(x=>!known.includes(x.src)).reduce((a,x)=>a+x.amount,0);
+      const tiles=rows.map((r,i)=>[String(r[0]),(Number(r[1])||0)-(ids[i]?spent(ids[i]):0)]);
+      if(Math.abs(loose)>=0.005) tiles.push(["Unassigned",loose]);
+      acc.innerHTML=tiles.map(t=>`<div class="tile"><span class="tag">${esc(t[0])}</span><span class="v${t[1]<0?" diff-up":""}">${sar(t[1])}</span></div>`).join(""); } } }
   const box = document.getElementById("inList");
   const list = income.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
   box.innerHTML = list.length ? list.map(x=>`<div class="entry"><span class="dot" style="background:var(--accent)"></span><span class="what">${esc((IN_TYPES.find(t=>t[0]===x.type)||[0,"Other"])[1])}${x.note?` <small>${esc(x.note)}</small>`:""}<small>${esc(x.date)}${afterStart(x)?"":" · before starting point"}</small></span><span class="num diff-down">+${sar(x.amount)}</span><button class="del" type="button" data-indel="${esc(x.id)}" aria-label="Delete">Delete</button></div>`).join("") : '<div class="empty">Nothing added yet.</div>';
