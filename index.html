@@ -587,6 +587,7 @@ form.card .logform{row-gap:11px!important}
       <div><h2>Your money right now</h2><p class="sub">Starts from the cash and bank money you have, adds every bit of money that comes in, and takes away every cost you log in Expenses.</p></div>
       <div class="balhero"><span class="hrow" style="justify-content:center"><span class="tag" style="font-size:14px;font-weight:600">Current balance</span></span><span class="v" id="balNow">–</span></div>
       <div class="balgrid" id="balAcc" hidden></div>
+      <div id="balGoals" class="card" hidden style="gap:8px"></div>
       <div style="display:flex;justify-content:center;margin-top:-4px"><button class="btn" type="button" id="stToggle" aria-expanded="false" style="min-height:30px;height:30px;padding:0 12px;font-size:12px;border-radius:999px">🏁 Starting point</button></div>
       <div id="stBox" hidden style="display:flex;flex-direction:column;gap:8px">
         <p class="tag" style="margin:0">Count the cash in your wallet and check your bank app, then save. Do this again any time to reset the balance to the real number.</p>
@@ -2058,7 +2059,14 @@ function renderStreak(){
 
 /* ---------- savings goals (db "goals") ---------- */
 let goals=[];
+function renderBalGoals(){ // goal progress shown on the Balance (Wallet) page
+  const el=document.getElementById("balGoals"); if(!el) return;
+  el.hidden=!goals.length; if(!goals.length){ el.innerHTML=""; return; }
+  el.innerHTML='<span class="tag" style="font-weight:600">Goal progress</span>'+goals.map(g=>{ const pct=g.target?Math.min(100,g.saved/g.target*100):0;
+    return `<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>${esc(g.name)}</span><span class="tag">${sar(g.saved)} / ${sar(g.target)} · ${Math.round(pct)}%</span></div><div style="height:8px;border-radius:999px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--accent)"></div></div></div>`; }).join("");
+}
 function renderGoals(){
+  try{ renderBalGoals(); }catch(e){}
   const box=document.getElementById("goalList");
   box.innerHTML = goals.map(g=>{ const pct=g.target?Math.min(100,g.saved/g.target*100):0; return `<div class="card" data-g="${esc(g.id)}">
     <div class="row"><b>${esc(g.name)}</b><span class="num">${fmt(g.saved)} / ${fmt(g.target)} SAR</span></div>
