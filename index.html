@@ -453,9 +453,9 @@ form.card .logform{row-gap:11px!important}
   <nav class="tabs" role="tablist" aria-label="Pages">
     <div class="tabgrp">
     <button type="button" role="tab" id="tabBal" aria-controls="viewBal" aria-selected="false">Balance</button>
+    <button type="button" role="tab" id="tabGoals" aria-controls="viewGoals" aria-selected="false">Goals</button>
     <button type="button" role="tab" id="tabPlan" aria-controls="viewPlan" aria-selected="true">Expenses</button>
     <button type="button" role="tab" id="tabBudget" aria-controls="viewBudget" aria-selected="false">Budget</button>
-    <button type="button" role="tab" id="tabGoals" aria-controls="viewGoals" aria-selected="false">Goals</button>
     </div>
     <div class="tabgrp">
     <button type="button" role="tab" id="tabPrices" aria-controls="viewPrices" aria-selected="false">Prices Log</button>
@@ -1044,6 +1044,22 @@ function splitMessages(raw){
   }
   return blocks;
 }
+/* ---------- which bank sent it? registered accounts decide where a payment goes ---------- */
+const BANK_DEFS = [
+  ["alrajhi","Al Rajhi",/(al\s?-?rajhi|الراجحي|مصرف الراجحي)/i],["albilad","Albilad",/(al\s?-?bilad|البلاد)/i],
+  ["snb","SNB (AlAhli)",/(\bsnb\b|alahli|al\s?-?ahli|الأهلي|الاهلي)/i],["riyad","Riyad Bank",/(riyad\s?bank|بنك الرياض|\briyadbank\b)/i],
+  ["alinma","Alinma",/(alinma|الإنماء|الانماء)/i],["anb","ANB",/(\banb\b|arab national|العربي الوطني)/i],
+  ["sab","SAB",/(\bsab\b|saudi awwal|الأول|الاول|ساب)/i],["bsf","Banque Saudi Fransi",/(fransi|\bbsf\b|الفرنسي)/i],
+  ["saib","SAIB",/(\bsaib\b|الاستثمار)/i],["aljazira","Aljazira",/(aljazira|al\s?-?jazira|الجزيرة)/i],
+  ["stc","STC Bank",/(stc\s?bank|اس تي سي بنك)/i],["d360","D360",/(d360)/i],
+];
+function parseBank(t){ for(const [k,n,re] of BANK_DEFS) if(re.test(t)) return {key:k,name:n}; return null; }
+function parseAcct(t){ const m=t.match(/(?:حساب|الحساب|بطاقة|البطاقة|مدى|account|acct|a\/c|card|ending|\*{1,}|x{2,})\s*(?:رقم|no\.?|number|[:：#*x])*\s*[*x•.\s]*(\d{4})\b/i); return m?m[1]:""; }
+function getBanks(){ try{ const a=JSON.parse(localStorage.getItem("w-banks")||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function setBanks(a){ try{ localStorage.setItem("w-banks",JSON.stringify(a)); }catch(e){} }
+function bankKnown(it){ const reg=getBanks(); if(!reg.length||!it.bank) return true; // nothing registered yet (or bank not recognised): old behaviour
+  return reg.some(r=>r.bank===it.bank.key && (!r.last4 || !it.acct || r.last4===it.acct)); }
+function registerBank(it){ const reg=getBanks(); if(!reg.some(r=>r.bank===it.bank.key&&r.last4===(it.acct||""))){ reg.push({bank:it.bank.key,last4:it.acct||""}); setBanks(reg); } }
 function sortChips(){ const n={}; (typeof entries!=="undefined"?entries:[]).forEach(e=>{ n[e.cat]=(n[e.cat]||0)+1; });
   ["chips","smsChips"].forEach(id=>{ const box=document.getElementById(id); if(!box) return; const bs=[...box.querySelectorAll(".chip")];
     bs.sort((a,b)=>(a.dataset.k==="auto"?-1:0)-(b.dataset.k==="auto"?-1:0) || (n[b.dataset.k]||0)-(n[a.dataset.k]||0) || LOG_CATS.indexOf(a.dataset.k)-LOG_CATS.indexOf(b.dataset.k)).forEach(b=>box.appendChild(b)); }); }
@@ -1059,9 +1075,12 @@ function readSms(){
     const amount = parseAmount(b);
     if(!amount || isIncoming(b)){ skipped++; return; }
     const merchant = parseMerchant(b);
-    smsItems.push({amount, merchant, raw:b, date:parseDate(b), cat: histCat(merchant) || guessCat(merchant+" "+b), on:true});
+    const bank=parseBank(b), acct=parseAcct(b);
+    const it={amount, merchant, raw:b, date:parseDate(b), cat: histCat(merchant) || guessCat(merchant+" "+b), on:true, bank, acct};
+    it.reg=bankKnown(it); it.on=it.reg; // unregistered bank/account: held back as "unregistered", not added automatically
+    smsItems.push(it);
   });
-  if(smsItems.length===1){ // one payment: fill the normal form, user taps Add cost
+  if(smsItems.length===1 && smsItems[0].reg){ // one payment: fill the normal form, user taps Add cost
     const it=smsItems[0]; smsItems=[]; renderSms();
     document.getElementById("fAmount").value=String(Math.round(it.amount*100)/100);
     document.getElementById("fDate").value=it.date;
@@ -1106,12 +1125,17 @@ function renderSms(){
   out.hidden = !smsItems.length;
   list.innerHTML = smsItems.map((it,i)=>`<div class="smsrow">
     <input type="checkbox" id="smsOn${i}" data-i="${i}" ${it.on?"checked":""} aria-label="Include this payment">
-    <label class="meta" for="smsOn${i}"><span class="num">${it.amount.toLocaleString("en-US",{maximumFractionDigits:2})} SAR</span><small>${esc(it.merchant||"Shop not found in message")}</small></label>
-    <span></span>
+    <label class="meta" for="smsOn${i}"><span class="num">${it.amount.toLocaleString("en-US",{maximumFractionDigits:2})} SAR</span><small>${esc(it.merchant||"Shop not found in message")}</small><small>${it.bank?esc(it.bank.name)+(it.acct?" ••"+esc(it.acct):"")+(it.reg?" ✓ registered":" · unregistered"):"Bank not recognised"}</small></label>
+    ${it.reg?"<span></span>":`<button class="btn" type="button" data-reg="${i}">Register</button>`}
     <span class="ctl"><select id="smsCat${i}" data-i="${i}" aria-label="Category">${LOG_CATS.map(k=>`<option value="${k}" ${k===it.cat?"selected":""}>${esc(BY[k].s)}</option>`).join("")}</select>
     <input type="date" id="smsDate${i}" data-i="${i}" value="${it.date}" aria-label="Date"></span>
   </div>`).join("");
 }
+document.getElementById("smsList").addEventListener("click", e=>{
+  const b=e.target.closest("[data-reg]"); if(!b) return; const it=smsItems[+b.dataset.reg]; if(!it||!it.bank) return;
+  registerBank(it); smsItems.forEach(x=>{ if(!x.reg && bankKnown(x)){ x.reg=true; x.on=true; } }); renderSms();
+  smsSay(`✓ ${it.bank.name}${it.acct?" ••"+it.acct:""} registered. Its payments now go straight to your expenses.`);
+});
 document.getElementById("smsList").addEventListener("change", e=>{
   const i=+e.target.dataset.i; if(isNaN(i)) return;
   if(e.target.type==="checkbox") smsItems[i].on=e.target.checked;
@@ -1430,6 +1454,15 @@ function showTab(name){
   try{ hCur=""; buildHints(); }catch(e){}
 }
 for(const [k,[t]] of Object.entries(TABS)) document.getElementById(t).addEventListener("click",()=>showTab(k));
+/* swipe between pages: Wallet (Balance, Goals) > Expenses (Expenses, Budget) > Store > Forsa */
+const TAB_ORDER=["bal","goals","plan","budget","prices","forsa"];
+(function(){ let sx=0,sy=0,st=0,ok=false;
+  document.addEventListener("touchstart",e=>{ const t=e.touches[0]; sx=t.clientX; sy=t.clientY; st=Date.now(); ok=e.touches.length===1&&!e.target.closest("input,textarea,select,table,.tablebox,[data-noswipe]"); },{passive:true});
+  document.addEventListener("touchend",e=>{ if(!ok) return; const t=e.changedTouches[0], dx=t.clientX-sx, dy=t.clientY-sy;
+    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||Date.now()-st>700) return;
+    const cur=TAB_ORDER.find(k=>!document.getElementById(TABS[k][1]).hidden); const i=TAB_ORDER.indexOf(cur); if(i<0) return;
+    const rtl=document.documentElement.dir==="rtl"; const fwd=(dx<0)!==rtl; const n=TAB_ORDER[i+(fwd?1:-1)]; if(n) showTab(n); },{passive:true});
+})();
 try{ const h=location.hash.slice(1); if(TABS[h]) showTab(h); else { const t=localStorage.getItem("w-tab"); if(t && TABS[t]) showTab(t); } }catch(e){}
 
 /* ---------- price book ---------- */
