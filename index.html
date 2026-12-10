@@ -492,6 +492,7 @@ form.card .logform{row-gap:11px!important}
       <div class="logform">
         <div class="field amount"><label for="fAmount">Amount (SAR)</label><input id="fAmount" inputmode="decimal" placeholder="0" autocomplete="off"></div>
         <div class="field"><label for="fDate">Date</label><input id="fDate" type="date"></div>
+        <div class="field" id="fSrcBox" hidden><label for="fSrc">Paid from</label><select id="fSrc"></select></div>
         <div class="field wide"><span class="field" style="gap:6px"><span class="hrow" style="justify-content:space-between"><label id="catLabel">Category</label><button class="btn" type="button" id="splitBtn" aria-pressed="false" aria-label="Split in 2" title="Split in 2" style="min-height:26px;height:26px;width:26px;padding:0;font-size:13px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center">➗</button></span><span class="chips" id="chips" role="group" aria-labelledby="catLabel"></span></span></div>
         <div class="field wide splitbox" id="splitBox" hidden>
           <div class="hrow" style="gap:8px"><input id="fAmount2" inputmode="decimal" placeholder="Part 2" aria-label="Part 2" autocomplete="off" style="width:84px;flex:none"><span class="tag" id="splitRest" style="font-size:12px;min-width:0"></span></div>
@@ -972,8 +973,10 @@ document.getElementById("addForm").addEventListener("submit", async ev=>{
   const btn=document.getElementById("addBtn"); btn.disabled=true;
   try{
     const r2=x=>Math.round(x*100)/100, now=Date.now();
-    await db.collection("expenses").add({date, amount:r2(amount-a2), cat, note, createdAt:now});
-    if(split) await db.collection("expenses").add({date, amount:r2(a2), cat:cat2, note:note2, createdAt:now+1});
+    const srcV=(document.getElementById("fSrc")||{}).value||"", srcO=srcV?{src:srcV}:{};
+    try{ if(srcV) localStorage.setItem("w-lastsrc",srcV); }catch(e){}
+    await db.collection("expenses").add(Object.assign({date, amount:r2(amount-a2), cat, note, createdAt:now},srcO));
+    if(split) await db.collection("expenses").add(Object.assign({date, amount:r2(a2), cat:cat2, note:note2, createdAt:now+1},srcO));
     amtEl.value=""; document.getElementById("fNote").value=""; catTouched=false; noteSeq++; { const h=document.getElementById("autoHint"); if(h) h.hidden=true; }
     setStatus(split ? `Saved ${fmt(r2(amount-a2))} SAR · ${BY[cat].s} + ${fmt(r2(a2))} SAR · ${BY[cat2].s}` : `Saved ${fmt(amount)} SAR · ${BY[cat].s}`);
     if(split){ try{ const m=JSON.parse(localStorage.getItem("w-split2")||"{}")||{}; m[cat]=cat2; localStorage.setItem("w-split2",JSON.stringify(m)); }catch(e){} setSplit(false); }
@@ -1953,7 +1956,14 @@ function afterStart(x){ // counts if logged after the starting point was saved
   return x.date > balStart.asOf || (x.date === balStart.asOf && x.createdAt > balStart.at);
 }
 setInterval(()=>{ try{ renderBalance(); }catch(e){} }, 600000);
+const srcId=b=>"bank:"+(b.key||"")+":"+(b.last4||"");
+function fillSrc(){ const sel=document.getElementById("fSrc"), box=document.getElementById("fSrcBox"); if(!sel||!box) return;
+  if(!balStart){ box.hidden=true; return; }
+  const opts=[["","Not sure"],["cash","Cash"]].concat(balStart.banks.map(b=>[srcId(b),b.name+(b.last4?" ••"+b.last4:"")]));
+  const keep=sel.value||(()=>{ try{return localStorage.getItem("w-lastsrc")||"";}catch(e){return "";} })();
+  sel.innerHTML=opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join(""); if(opts.some(o=>o[0]===keep)) sel.value=keep; box.hidden=false; }
 function renderBalance(){
+  fillSrc();
   const start = balStart ? balStart.cash + balStart.bank : 0;
   const inn = income.filter(afterStart).reduce((a,x)=>a+x.amount,0);
   const out = (typeof entries!=="undefined"?entries:[]).filter(afterStart).reduce((a,x)=>a+x.amount,0);
@@ -1969,7 +1979,9 @@ function renderBalance(){
   document.getElementById("balNote").textContent = balStart ? `Counting from ${balStart.asOf} (cash ${sar(balStart.cash)}${balStart.banks.length?balStart.banks.map(b=>`, ${b.name}${b.last4?" ••"+b.last4:""} ${sar(b.amount)}`).join(""):`, bank ${sar(balStart.bank)}`}).` : "Set your starting point below so this matches your real money.";
   { const acc=document.getElementById("balAcc"); // cash and each bank, as set in Starting point
     if(acc){ acc.hidden=!balStart; if(balStart){ const rows=[["Cash",balStart.cash]].concat(balStart.banks.length?balStart.banks.map(b=>[b.name+(b.last4?" ••"+b.last4:""),b.amount]):[["Bank",balStart.bank]]);
-      acc.innerHTML=rows.map(r=>`<div class="tile"><span class="tag">${esc(String(r[0]))}</span><span class="v">${sar(Number(r[1])||0)}</span></div>`).join(""); } } }
+      const spent=id=>(typeof entries!=="undefined"?entries:[]).filter(x=>x.src===id&&afterStart(x)).reduce((a,x)=>a+x.amount,0);
+      const ids=["cash"].concat(balStart.banks.length?balStart.banks.map(srcId):[null]);
+      acc.innerHTML=rows.map((r,i)=>`<div class="tile"><span class="tag">${esc(String(r[0]))}</span><span class="v">${sar((Number(r[1])||0)-(ids[i]?spent(ids[i]):0))}</span></div>`).join(""); } } }
   const box = document.getElementById("inList");
   const list = income.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
   box.innerHTML = list.length ? list.map(x=>`<div class="entry"><span class="dot" style="background:var(--accent)"></span><span class="what">${esc((IN_TYPES.find(t=>t[0]===x.type)||[0,"Other"])[1])}${x.note?` <small>${esc(x.note)}</small>`:""}<small>${esc(x.date)}${afterStart(x)?"":" · before starting point"}</small></span><span class="num diff-down">+${sar(x.amount)}</span><button class="del" type="button" data-indel="${esc(x.id)}" aria-label="Delete">Delete</button></div>`).join("") : '<div class="empty">Nothing added yet.</div>';
@@ -2246,7 +2258,7 @@ document.getElementById("salV").addEventListener("click", async ()=>{
   }, ()=>{});
   db.collection("expenses").onSnapshot(snap=>{
     clearTimeout(timer);
-    entries = snap.docs.map(d=>{ const x=d.data()||{}; return {id:d.id, date:String(x.date||""), amount:Number(x.amount)||0, cat:BY[x.cat]?String(x.cat):"flex", note:String(x.note||""), createdAt:Number(x.createdAt)||0}; });
+    entries = snap.docs.map(d=>{ const x=d.data()||{}; return {id:d.id, date:String(x.date||""), amount:Number(x.amount)||0, cat:BY[x.cat]?String(x.cat):"flex", note:String(x.note||""), src:String(x.src||""), createdAt:Number(x.createdAt)||0}; });
     if(!dbReady){ dbReady=true; window.__dbReady=true; setStatus(""); document.getElementById("addBtn").disabled=false; handleSmsLink(); }
     renderMonth(); renderDebts(); if(typeof renderBalance==="function") renderBalance(); renderStreak(); buildHints(); sortChips();
   }, err=>{
