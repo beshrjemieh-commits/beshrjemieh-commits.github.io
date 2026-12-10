@@ -11,17 +11,20 @@
   const W = {
     en: {
       lang: 'العربية', sar: 'SAR', start: 'Start', next: 'Continue', open: 'Open my wallet', skip: 'Skip setup', saving: 'Setting up your wallet…', failed: 'Couldn\'t save. Check your connection and try again.',
-      k1: 'Welcome', h1: 'Let\'s make your money make sense.', l1: 'Four quick questions. One minute.',
+      k1: 'Welcome', h1: 'Let\'s make your money make sense.', l1: 'Five quick questions. Two minutes.',
       q1: 'First, honestly: last month, could you say where all of your salary went?', a1: ['Yes, all of it', 'Some of it', 'Honestly, no'],
-      k2: '1 of 4', h2: 'How much lands in your account each month?', l2: 'Your salary after deductions.', payday: 'It arrives on the',
-      k3: '2 of 4', h3: 'Your biggest monthly bills', l3: 'Start with these, change the amounts, and add any other bill you pay every month.',
+      k2: '1 of 5', h2: 'How much lands in your account each month?', l2: 'Your salary after deductions.', payday: 'It arrives on the',
+      kM: '2 of 5', hM: 'What do you have right now?', lM: 'Cash in hand, and each bank account. The last 4 digits let the app recognise your bank SMS.',
+      cash: 'Cash', addBank: '+ Add a bank', last4: 'Last 4', bal: 'Balance', bank: 'Bank', total: 'Total now',
+      banksN: { alrajhi: 'Al Rajhi', albilad: 'Albilad', snb: 'SNB (AlAhli)', riyad: 'Riyad Bank', alinma: 'Alinma', anb: 'ANB', sab: 'SAB', bsf: 'Banque Saudi Fransi', saib: 'SAIB', aljazira: 'Aljazira', stc: 'STC Bank', d360: 'D360' },
+      k3: '3 of 5', h3: 'Your biggest monthly bills', l3: 'Start with these, change the amounts, and add any other bill you pay every month.',
       addBill: '+ Add another bill', nameIt: 'Name it', remove: 'Remove', moveUp: 'Move up',
       bills: { rent: 'Rent', power: 'Electricity & water', phone: 'Phone & internet', cart: 'Groceries',
         inst: 'Installments (Tabby, Tamara…)', carloan: 'Car loan', school: 'School fees', maid: 'Domestic help', ins: 'Insurance', fuel: 'Fuel', subs: 'Subscriptions', custom: 'Something else' },
-      k4: '3 of 4', h4: 'What are you saving for?', l4: 'Add each one, most important first. The app works out how much a month.',
+      k4: '4 of 5', h4: 'What are you saving for?', l4: 'Add each one, most important first. The app works out how much a month.',
       goals: { trip: 'A trip', phone: 'A new phone', car: 'A car', umrah: 'Umrah', emergency: 'A safety cushion', other: 'Something else' },
       addGoal: '+ Add a goal', target: 'How much', when: 'How long from now?', inM: (m, d) => `in ${m} months · ${d}`,
-      k5: '4 of 4', h5: 'Here is your month.', cycle: (a, b, n) => `${a} to ${b} · ${n} days, payday to payday`,
+      k5: '5 of 5', h5: 'Here is your month.', cycle: (a, b, n) => `${a} to ${b} · ${n} days, payday to payday`,
       potBills: 'Bills', potGoals: 'Goals', potSpend: 'Yours to spend', perDay: d => `about ${d} a day`,
       readyBy: d => `ready by ${d}`, late: d => `ready by ${d}, a bit later than you hoped`, waits: 'starts once the goals above are done',
       kept: m => `${m} is kept for daily life, so some goals take a little longer.`,
@@ -29,17 +32,20 @@
     },
     ar: {
       lang: 'English', sar: 'ريال', start: 'ابدأ', next: 'متابعة', open: 'افتح محفظتي', skip: 'تخطّ الإعداد', saving: 'جاري تجهيز محفظتك…', failed: 'ما قدرنا نحفظ. تأكد من الاتصال وحاول مرة ثانية.',
-      k1: 'أهلاً', h1: 'خلّنا نخلي فلوسك واضحة.', l1: 'أربعة أسئلة سريعة. دقيقة وحدة.',
+      k1: 'أهلاً', h1: 'خلّنا نخلي فلوسك واضحة.', l1: 'خمسة أسئلة سريعة. دقيقتين.',
       q1: 'أول شيء، بصراحة: الشهر الماضي، تقدر تقول وين راح راتبك كله؟', a1: ['إيه، كله', 'بعضه', 'بصراحة، لا'],
-      k2: '١ من ٤', h2: 'كم ينزل في حسابك كل شهر؟', l2: 'راتبك بعد الخصومات.', payday: 'ينزل يوم',
-      k3: '٢ من ٤', h3: 'أكبر فواتيرك الشهرية', l3: 'ابدأ بهذي، عدّل المبالغ، وأضف أي فاتورة ثانية تدفعها كل شهر.',
+      k2: '١ من ٥', h2: 'كم ينزل في حسابك كل شهر؟', l2: 'راتبك بعد الخصومات.', payday: 'ينزل يوم',
+      kM: '٢ من ٥', hM: 'كم معك الحين؟', lM: 'الكاش اللي معك، وكل حساب بنكي. آخر ٤ أرقام تخلي التطبيق يعرف رسائل بنكك.',
+      cash: 'كاش', addBank: '+ أضف بنك', last4: 'آخر ٤', bal: 'الرصيد', bank: 'البنك', total: 'المجموع الحين',
+      banksN: { alrajhi: 'الراجحي', albilad: 'البلاد', snb: 'الأهلي (SNB)', riyad: 'بنك الرياض', alinma: 'الإنماء', anb: 'العربي', sab: 'ساب', bsf: 'الفرنسي', saib: 'الاستثمار', aljazira: 'الجزيرة', stc: 'STC Bank', d360: 'D360' },
+      k3: '٣ من ٥', h3: 'أكبر فواتيرك الشهرية', l3: 'ابدأ بهذي، عدّل المبالغ، وأضف أي فاتورة ثانية تدفعها كل شهر.',
       addBill: '+ أضف فاتورة ثانية', nameIt: 'سمّها', remove: 'حذف', moveUp: 'رفع',
       bills: { rent: 'الإيجار', power: 'الكهرباء والماء', phone: 'الجوال والإنترنت', cart: 'المقاضي',
         inst: 'أقساط (تابي، تمارا…)', carloan: 'قرض سيارة', school: 'رسوم مدرسية', maid: 'عمالة منزلية', ins: 'تأمين', fuel: 'بنزين', subs: 'اشتراكات', custom: 'شيء ثاني' },
-      k4: '٣ من ٤', h4: 'وش توفّر له؟', l4: 'أضف كل هدف، الأهم أولاً. التطبيق يحسب كم شهرياً.',
+      k4: '٤ من ٥', h4: 'وش توفّر له؟', l4: 'أضف كل هدف، الأهم أولاً. التطبيق يحسب كم شهرياً.',
       goals: { trip: 'سفرة', phone: 'جوال جديد', car: 'سيارة', umrah: 'عمرة', emergency: 'مبلغ للطوارئ', other: 'شيء ثاني' },
       addGoal: '+ أضف هدف', target: 'كم', when: 'بعد كم من الحين؟', inM: (m, d) => `بعد ${m} أشهر · ${d}`,
-      k5: '٤ من ٤', h5: 'هذا شهرك.', cycle: (a, b, n) => `من ${a} إلى ${b} · ${n} يوم، من راتب لراتب`,
+      k5: '٥ من ٥', h5: 'هذا شهرك.', cycle: (a, b, n) => `من ${a} إلى ${b} · ${n} يوم، من راتب لراتب`,
       potBills: 'الفواتير', potGoals: 'الأهداف', potSpend: 'لك تصرفه', perDay: d => `تقريباً ${d} يومياً`,
       readyBy: d => `جاهز في ${d}`, late: d => `جاهز في ${d}، أبطأ شوي من اللي تبيه`, waits: 'يبدأ لما تخلص الأهداف اللي فوقه',
       kept: m => `خلّينا ${m} للصرف اليومي، فبعض الأهداف تتأخر شوي.`,
@@ -58,6 +64,7 @@
     ins: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/>',
     fuel: '<path d="M5 20V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15M4 20h12M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
     subs: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+    cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
     custom: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>',
   };
   const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ICON.custom}</svg>`;
@@ -67,10 +74,10 @@
 
   /* ---------- state ---------- */
   const startLang = window.walletLang === 'ar' ? 'ar' : 'en';
-  const S = { lang: startLang, i: 0, knew: null, salary: '', payday: 27, addingBill: false, addingGoal: false, busy: false, err: '',
+  const S = { lang: startLang, i: 0, knew: null, salary: '', payday: 27, cash: '', banks: [{ key: 'alrajhi', last4: '', amt: '' }], addingBill: false, addingGoal: false, busy: false, err: '',
     bills: [{ id: 'rent', amt: 2500 }, { id: 'power', amt: 330 }, { id: 'phone', amt: 345 }, { id: 'cart', amt: 900 }],
     goals: [{ type: 'trip', name: '', target: 4600, months: 6 }] };
-  const VIEWS = ['hello', 'salary', 'bills', 'goal', 'plan'];
+  const VIEWS = ['hello', 'salary', 'money', 'bills', 'goal', 'plan'];
   const t = k => W[S.lang][k] ?? W.en[k];
   const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
   const money = n => `${fmt(n)} ${t('sar')}`;
@@ -121,6 +128,17 @@
       <span class="lbl">${t('payday')}</span>
       <div class="pills">${[1, 10, 25, 26, 27, 28].map(d => `<button class="pill" data-payday="${d}" aria-pressed="${S.payday === d}">${d}</button>`).join('')}</div>
       <div class="grow"></div><button class="cta" data-go="next" ${+S.salary ? '' : 'disabled'}>${t('next')}</button>`,
+    money: () => {
+      const tot = (+S.cash || 0) + S.banks.reduce((a, b) => a + (+b.amt || 0), 0), keys = Object.keys(W.en.banksN);
+      return `<span class="k">${t('kM')}</span><h1>${t('hM')}</h1><p class="lede">${t('lM')}</p>
+      <div class="lines"><div class="line">${svg('cash')}<label for="swCash">${t('cash')}</label><span class="amt"><input id="swCash" inputmode="decimal" value="${S.cash}" placeholder="0" aria-label="${t('cash')}"><small>${t('sar')}</small></span></div></div>
+      ${S.banks.map((b, i) => `<div class="bankln"><select data-bk="${i}" aria-label="${t('bank')}">${keys.map(k => `<option value="${k}" ${b.key === k ? 'selected' : ''}>${W[S.lang].banksN[k]}</option>`).join('')}</select>
+        <input data-bl="${i}" inputmode="numeric" maxlength="4" placeholder="${t('last4')}" value="${esc(b.last4)}" aria-label="${t('last4')}">
+        <input data-ba="${i}" inputmode="decimal" placeholder="${t('bal')}" value="${b.amt}" aria-label="${t('bal')}">
+        <button class="x" data-delbank="${i}" aria-label="${t('remove')}">×</button></div>`).join('')}
+      ${S.banks.length < 8 ? `<button class="add" data-addbank="1">${t('addBank')}</button>` : ''}
+      <p class="note">${t('total')}: <b id="swTot">${money(tot)}</b></p>
+      <div class="grow"></div><button class="cta" data-go="next">${t('next')}</button>`; },
     bills: () => `<span class="k">${t('k3')}</span><h1>${t('h3')}</h1><p class="lede">${t('l3')}</p>
       <div class="lines">${S.bills.map((b, i) => `<div class="line">${svg(b.id)}${b.id === 'custom'
         ? `<input type="text" class="name" data-billname="${i}" placeholder="${t('nameIt')}" value="${esc(b.name || '')}" maxlength="40" aria-label="${t('nameIt')}">`
@@ -212,6 +230,8 @@
   #swSetup input.name{width:100%;min-width:0;background:none;border:0;border-bottom:1px dashed var(--sw-line);outline:none;padding:2px 0;text-align:start}
   #swSetup .x{background:none;border:0;color:var(--sw-muted);font-size:18px;line-height:1;padding:2px 4px;opacity:.7}
   #swSetup .add{align-self:flex-start;background:none;border:1px dashed var(--sw-line);border-radius:99px;padding:7px 14px;font-size:14px;color:var(--sw-mint)}
+  #swSetup .bankln{display:grid;grid-template-columns:1fr 64px 92px auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--sw-line)}
+  #swSetup .bankln select,#swSetup .bankln input{min-width:0;background:var(--sw-raise);border:1px solid var(--sw-line);border-radius:10px;padding:8px;font-size:14px;color:var(--sw-fg)}
   #swSetup .gcard{border:1px solid var(--sw-line);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;gap:9px}
   #swSetup .gtop{display:flex;align-items:baseline;gap:8px}
   #swSetup .gtop>b,#swSetup .gtop>input.name{flex:1;min-width:0;font-weight:500;font-size:16px}
@@ -286,6 +306,14 @@
       for (const [i, g] of S.goals.entries()) { if (!(+g.target > 0)) continue;
         const by = new Date(); by.setDate(1); by.setMonth(by.getMonth() + g.months);
         await db.collection('goals').add({ name: String(goalName(g)).slice(0, 60), target: r(g.target), saved: 0, months: g.months, by: ymd(by), createdAt: now + i }); }
+      // 4) cash and bank balances (the same record the Wallet page reads)
+      const cash = Math.round((+S.cash || 0) * 100) / 100;
+      const banks = S.banks.map(b => ({ key: b.key, name: W.en.banksN[b.key], last4: String(b.last4 || '').replace(/\D/g, '').slice(0, 4), amount: Math.round((+b.amt || 0) * 100) / 100 })).filter(b => b.amount !== 0 || b.last4);
+      if (cash || banks.length) {
+        const bank = Math.round(banks.reduce((a, b) => a + b.amount, 0) * 100) / 100;
+        await db.doc('settings/balance').set({ cash, bank, banks, asOf: ymd(new Date()), at: Date.now() });
+        try { localStorage.setItem('w-banks', JSON.stringify(banks.map(b => ({ bank: b.key, last4: b.last4 })))); } catch (e) {}
+      }
       // last, so a half-finished save shows the setup again next time
       await db.doc('settings/profile').set(Object.assign(profile, { income: r(S.salary), payday: S.payday, setup: { at: now, knew: S.knew } }));
       try { localStorage.setItem('w-money-plan-v1', JSON.stringify(items)); localStorage.setItem('w-cards', JSON.stringify(cards)); sessionStorage.setItem('w-cards-reload', '1'); } catch (e) {}
@@ -302,7 +330,7 @@
   function open(db) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     root = document.createElement('div'); root.id = 'swSetup'; root.setAttribute('data-noi18n', ''); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
-    root.innerHTML = `<div class="frame"><div class="top"><button class="back" aria-label="Back">‹</button><div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div><button class="lang"></button></div><section class="view" aria-live="polite"></section></div>`;
+    root.innerHTML = `<div class="frame"><div class="top"><button class="back" aria-label="Back">‹</button><div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button class="lang"></button></div><section class="view" aria-live="polite"></section></div>`;
     document.body.appendChild(root); document.documentElement.style.overflow = 'hidden';
     root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b || S.busy) return; const d = b.dataset;
@@ -315,6 +343,8 @@
       if (d.payday) { S.payday = +d.payday; render(); return; }
       if (d.addbill) { S.addingBill = true; render(); return; }
       if (d.pickbill) { S.bills.push({ id: d.pickbill, amt: BILL_DEFAULT[d.pickbill], name: '' }); S.addingBill = false; render(); focusLast(d.pickbill === 'custom' ? '[data-billname]' : '[data-bill]'); return; }
+      if (d.addbank) { S.banks.push({ key: 'albilad', last4: '', amt: '' }); render(); return; }
+      if (d.delbank !== undefined) { S.banks.splice(+d.delbank, 1); render(); return; }
       if (d.delbill !== undefined) { S.bills.splice(+d.delbill, 1); render(); return; }
       if (d.addgoal) { S.addingGoal = true; render(); return; }
       if (d.pickgoal) { const T = { trip: 4600, phone: 6300, car: 30000, umrah: 3500, emergency: Math.round(S.bills.reduce((a, b) => a + (+b.amt || 0), 0) * 3), other: 5000 };
@@ -323,10 +353,15 @@
       if (d.up) { const i = +d.up; [S.goals[i - 1], S.goals[i]] = [S.goals[i], S.goals[i - 1]]; render(); return; }
       if (d.gm) { const [i, m] = d.gm.split(':').map(Number); S.goals[i].months = m; render(); return; }
     });
+    root.addEventListener('change', e => { const el = e.target; if (el.dataset.bk !== undefined) S.banks[+el.dataset.bk].key = el.value; });
+    const upTot = () => { const el = root.querySelector('#swTot'); if (el) el.textContent = money((+S.cash || 0) + S.banks.reduce((a, b) => a + (+b.amt || 0), 0)); };
     root.addEventListener('input', e => {
       const el = e.target, d = el.dataset, v = +String(el.value).replace(/[^\d.]/g, '') || 0;
       const cta = root.querySelector('[data-go]');
       if (el.id === 'swSal') { S.salary = v || ''; if (cta) cta.disabled = !v; }
+      else if (el.id === 'swCash') { S.cash = String(el.value).replace(/[^\d.]/g, ''); upTot(); }
+      else if (d.bl !== undefined) S.banks[+d.bl].last4 = String(el.value).replace(/\D/g, '').slice(0, 4);
+      else if (d.ba !== undefined) { S.banks[+d.ba].amt = String(el.value).replace(/[^\d.]/g, ''); upTot(); }
       else if (d.bill !== undefined) S.bills[+d.bill].amt = v;
       else if (d.billname !== undefined) S.bills[+d.billname].name = el.value;
       else if (d.goalname !== undefined) S.goals[+d.goalname].name = el.value;
