@@ -1,10 +1,10 @@
 # BRIEF: the current Smart Wallet release
 Update this before each release; the build gate (tools/hooks/build-gate.sh) blocks app-file edits without it.
 
-- Goal: v229 R1 (Beshr "Continue", 9 Dec; plan projects/smart-wallet/idea1-plan.md): one shared 0.4 s curve for the card timeline and the CSS panels, and the Forsa sheet (#fw) grows out of its card (and shrinks back into it) with the dim layer.
-- Output: branch claude/v229-motion-r1: new/app.js (bezier ezc, TL 0.4/0.4, fwOpen/fwShut/fwEnd), new/style.css (#fw clip-path, #fdim curve), sw.js wallet-v229, index.html app.js?v=115 style.css?v=89, tests/v229-motion-r1.test.js, before/after frame sheets EN 390 + AR 320.
-- Limits: R1 only (no Store, product sheet, other sheets, #cw); public repo, fake data only; reduced motion respected; no merge, no deploy.
-- Done when: all tests in tests/ pass (incl. the v228 _fwOn trap on every close path); frames show Forsa growing from its card and closing back into it at EN 390 and AR 320; nothing else changed.
-- Entry: new/app.js TL / render() / openFw / .cwb; new/style.css #fw, #fdim.
-- Traps: RTL rect math (use physical rects); a rebuild must reset state (state on #fw, _fwOn reset in start()); iOS PWA cannot be tested here, needs a real iPhone before Beshr.
-- Proof back: commit hash, test output, frame-sheet paths, real hours and lines vs the plan (3 h / ~60).
+- Goal: v230 (Beshr, 11 Dec, voice): items bought by weight show their price per kilo, not the total paid, so stores and dates compare fairly. Packs (500 g, 5 kg) stay as they are.
+- Output: new/app.js weighed-item rule (perKg) used for his prices, other shoppers' prices and the Store catalog; "per kg" / "للكيلو" size label; sw.js wallet-v230; index.html app.js?v=116; tests/v230-per-kg.test.js.
+- Limits: display only, no change to saved rows (old weighed rows get the rate too, nothing rewritten); public repo, fake data only; one screen's worth of change (small fix, Amin checks on phone).
+- Done when: all tests in tests/ pass; a 4.568 kg item at 136.99 shows 29.99 per kg; weighed buys of the same item at different weights land in one row per item; EN 390 and AR 320 shots look right.
+- Entry: new/app.js model() prices map, community "others", catsOf(), szOf().
+- Traps: bill re-read de-dupe must still match the raw saved price and key; photos keyed by the old item|size key.
+- Proof back: commit hash, test output, EN/AR phone shots.
