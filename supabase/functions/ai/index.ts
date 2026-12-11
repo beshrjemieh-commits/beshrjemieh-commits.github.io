@@ -2,14 +2,11 @@
 // The wallet page's shim.js calls this to provide claude.use("sample") outside claude.ai:
 // one Claude round per request; the page runs any tool loop itself.
 // Secrets: ANTHROPIC_API_KEY (required), ALLOWED_EMAILS (optional, comma separated: only these accounts may use AI).
+// SQL: public.ai_tick() counts calls per account per day (wallet/security-fixes.sql in project files).
 import Anthropic from "npm:@anthropic-ai/sdk@1.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
+import { MODELS, capDecision, clampTier } from "./policy.ts";
 
-const MODELS: Record<string, string> = {
-  quick: "claude-haiku-5-5",
-  default: "claude-sonnet-5-5",
-  complex: "claude-opus-5-5",
-};
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -36,15 +33,23 @@ Deno.serve(async (req) => {
   const allowed = (Deno.env.get("ALLOWED_EMAILS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (allowed.length && !allowed.includes((user.email ?? "").toLowerCase())) return fail("not_granted", "AI is not enabled for this account.", 403);
 
+  // Daily AI cap per account (SQL function ai_tick, Security lead 2026-11-25): a stranger who signs up
+  // can't run up Beshr's Claude bill. v216: fails closed. If ai_tick is missing or errors, AI is paused (503), never uncapped.
+  const asUser = createClient(Deno.env.get("SUPABASE_URL")!, anon, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data: okToday, error: tickErr } = await asUser.rpc("ai_tick");
+  const cap = capDecision(okToday, tickErr);
+  if (!cap.ok) return fail(cap.code!, cap.message!, cap.status!);
+
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return fail("sampling_disabled", "AI is not set up yet (missing ANTHROPIC_API_KEY).", 503);
 
   let body: any;
   try { body = await req.json(); } catch { return fail("invalid_request", "Bad JSON", 400); }
-  const { messages, tools, tier = "default", effort, json } = body ?? {};
+  const { messages, tools, tier: askedTier, effort, json } = body ?? {};
   if (!Array.isArray(messages) || !messages.length) return fail("invalid_request", "messages required", 400);
   if (JSON.stringify(body).length > 12_000_000) return fail("prompt_too_large", "Request too large", 413);
-  const model = MODELS[tier] ?? MODELS.default;
+  // The page cannot pick a pricier model: only "quick" or "default" exist here (v216).
+  const model = MODELS[clampTier(askedTier)];
 
   const params: any = {
     model,
@@ -60,7 +65,6 @@ Deno.serve(async (req) => {
     }));
   }
   if (["low", "medium", "high"].includes(effort)) params.output_config = { effort };
-  else if (model === MODELS.complex) params.output_config = { effort: "medium" };
   // If a model declines, the API re-runs the request on a fallback model in the same call.
   if (model !== MODELS.quick) { params.betas = ["server-side-fallback-2026-07-01"]; params.fallbacks = "default"; }
 
