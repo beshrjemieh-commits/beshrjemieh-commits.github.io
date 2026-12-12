@@ -36,8 +36,8 @@ assert.ok(!/window\._fwOn=1[^;]*;[^\n]*window\._fwOn=1/.test(app),"_fwOn set onc
 // 5 state on the element: a rebuild replaces #app, so #fw, #fdim and its timer state are new
 assert.ok(/app\.innerHTML=`<div id="band"/.test(app)&&/app\.insertAdjacentHTML\("beforeend",`<div id="fw"/.test(app),"#fw is created per build");
 // 6 versions
-assert.ok(/CACHE = "wallet-v230"/.test(sw),"sw v230");
-assert.ok(/new\/app\.js\?v=116/.test(idx)&&/new\/style\.css\?v=89/.test(idx),"?v bumped");
+assert.ok(/CACHE = "wallet-v231"/.test(sw),"sw v231");
+assert.ok(/new\/app\.js\?v=117/.test(idx)&&/new\/style\.css\?v=90/.test(idx),"?v bumped");
 // round 2 (Mizan): stale-timer trap + close finish
 assert.ok(/if\(fw\.isConnected\)window\._fwOn=0/.test(app),"fwEnd resets _fwOn only for a connected #fw (stale timer of a replaced sheet is harmless)");
 assert.ok(!/fwShut\(\);try\{sessionStorage/.test(app),"dMode 3 never arms a close timer on the sheet that start() replaces");

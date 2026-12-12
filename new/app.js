@@ -980,8 +980,9 @@ ${q}`;
   chips()})};
  document.querySelector(".srch").onclick=()=>openSearch();
  // ---- Store category window (Beshr 2026-11-24: like a grocery app: categories, item tiles, small store name, lowest vs highest price) ----
- { const CATS=catsOf(m);app.insertAdjacentHTML("beforeend",`<div id="cw" aria-hidden="true"><div class="cwh"><button class="cwb" aria-label="${tx("Back","رجوع")}">${PH("caret-left")}</button><b class="cwt"></b><span class="cwn"></span></div><div class="cwc"></div><div class="cwseg"></div><div class="cwtabs"></div><div class="cwbody"></div><button class="cwlist" hidden></button></div>`);
+ { const CATS=catsOf(m);app.insertAdjacentHTML("beforeend",`<div id="cw" aria-hidden="true"><div class="cwh"><button class="cwb" aria-label="${tx("Back","رجوع")}">${PH("caret-left")}</button><b class="cwt"></b><span class="cwn"></span></div><div class="cwc"></div><div class="cwsb" style="display:none"><label class="sbi">${PH("magnifying-glass")}<input id="cwq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${tx("Search groceries","دوّر في البقالة")}" aria-label="${tx("Search groceries","دوّر في البقالة")}"><button type="button" id="cwx" class="sbc" hidden aria-label="${tx("Clear","امسح")}">${PH("x")}</button></label></div><div class="cwseg"></div><div class="cwtabs"></div><div class="cwbody"></div><button class="cwlist" hidden></button></div>`);
   const cw=document.getElementById("cw"),body=cw.querySelector(".cwbody"),tabs=cw.querySelector(".cwtabs"),chips=cw.querySelector(".cwc"),seg=cw.querySelector(".cwseg");let who="m";
+  const cq=cw.querySelector("#cwq"),cx=cw.querySelector("#cwx"),csb=cw.querySelector(".cwsb");
   // + on a tile turns into a small − qty + stepper, like grocery apps (Beshr 2026-11-24); − at 1 removes it
   const ptStep=k=>m.shopKeys.includes(k)?`<i class="ptadd on" data-add="${esc(k)}"><b data-tq="-">−</b><span>${Math.max(1,+m.shopQty[k]||1)}</span><b data-tq="+">+</b></i>`:`<i class="ptadd" data-add="${esc(k)}">+</i>`;
   const pill=()=>{const p=cw.querySelector(".cwlist"),n=m.shopKeys.length;p.hidden=!n;p.innerHTML=`${PH("basket")}<span>${tx("View list","عرض القائمة")}</span><b>${n}</b>`};
@@ -989,7 +990,11 @@ ${q}`;
   window._ptSync=()=>{app.querySelectorAll("#cw .ptadd[data-add],#ssr .ptadd[data-add]").forEach(el=>{el.outerHTML=ptStep(el.dataset.add)});pill()};
   const tile=x=>`<button class="pt" data-t="${x.t}" data-pk="${esc(x.k)}"><span class="pti">${x.t=="m"?ptStep(x.k):`<i class="ptadd" data-oadd="${esc(x.k)}" aria-label="${tx("Add to list","أضفه للقائمة")}">+</i>`}${x.photo?`<img src="${esc(x.photo)}" alt="" loading="lazy">`:PH(GIC[x.grp]||"shopping-cart")}</span><span class="ptn">${esc(nmI(x.item))}</span><span class="pts"><bdi>${esc(szOf(x))}</bdi></span><span class="ptp"><b>${M(p2(x.lo.price))}</b>${!x.chk&&x.hi&&x.hi.price>x.lo.price?`<s>${M(p2(x.hi.price))}</s>`:""}</span>${x.chk?`<span class="ptsv pchk">${tx("Check price/size?","تأكد من السعر/الحجم؟")}</span>`:x.hi&&x.hi.price>x.lo.price?`<span class="ptsv">${tx("Save","توفير")} ${M(p2(x.hi.price-x.lo.price))}</span>`:""}<span class="ptst"><bdi>${esc(nmS(x.lo.store))}</bdi>${x.all.length>1?tx(` · ${x.all.length} prices`,` · ${x.all.length} أسعار`):""}</span></button>`;
   let cur=null;
-  const fill=k=>{pill();if(k!=(cur&&cur.k))who="m";cur=CATS.find(c=>c.k==k)||CATS[0];if(!cur)return;cw.querySelector(".cwt").textContent=grpName(cur.k);cw.querySelector(".cwn").textContent=nU(cur)==1?tx("1 item","غرض واحد"):tx(`${nU(cur)} items`,`${nU(cur)} غرض`);
+  // ---- v231 Groceries search (Beshr 2026-12-12): same matcher (WL.srchFind) and tiles as the Store search, inside the open category; empty bar = the normal page ----
+  const crun=()=>{const v=cq.value.trim();cx.hidden=!v;if(!v){fill(cur.k);return}const seen=new Set(),rows=[];cur.mine.concat(cur.oth).forEach(x=>{if(seen.has(x.k))return;seen.add(x.k);rows.push({id:x,fields:[x.item,nmI(x.item),x.size,szOf(x)].concat(x.all.reduce((a,r)=>a.concat([r.store,nmS(r.store)]),[]))})});
+   const hit=WL.srchFind(v,rows,SYN);seg.style.display="none";tabs.style.display="none";body.innerHTML=(hit.length?`<div class="pgrid cwsr">${hit.map(tile).join("")}</div>`:`<div class="ssnone cwsr">${PH("magnifying-glass")}<b>${tx("No match","ما لقينا شي")}</b><small>${tx("Try a shorter word.","جرّب كلمة أقصر.")}</small></div>`)+`<div style="height:40px"></div>`;body.scrollTop=0};
+  cq.oninput=crun;cq.onkeydown=ev=>{if(ev.key=="Enter"){ev.preventDefault();cq.blur()}};cx.onclick=()=>{cq.value="";crun();cq.focus()};
+  const fill=k=>{pill();if(k!=(cur&&cur.k)){who="m";cq.value="";cx.hidden=true}cur=CATS.find(c=>c.k==k)||CATS[0];if(!cur)return;csb.style.display=cur.k=="groc"?"":"none";cw.querySelector(".cwt").textContent=grpName(cur.k);cw.querySelector(".cwn").textContent=nU(cur)==1?tx("1 item","غرض واحد"):tx(`${nU(cur)} items`,`${nU(cur)} غرض`);
    chips.innerHTML=CATS.map(c=>`<button data-cat="${c.k}" class="${c.k==cur.k?"on":""}">${PH(GIC[c.k])}<span>${grpName(c.k)}</span></button>`).join("");
    // My items / Other shoppers stay apart (toggle); inside, supermarket-style subcategories (Beshr 2026-11-24)
    if(who=="o"&&!cur.oth.length)who="m";if(who=="m"&&!cur.mine.length&&cur.oth.length)who="o";
@@ -997,14 +1002,14 @@ ${q}`;
    const list=who=="o"?cur.oth:cur.mine,parts=subsOf(cur.k,list);
    tabs.innerHTML=parts.map((x,i)=>`<button data-sec="${x.k}" class="${i?"":"on"}">${x.n} <span>${x.list.length}</span></button>`).join("");tabs.style.display=parts.length>1?"":"none";
    body.innerHTML=parts.map(x=>`<h5 id="cw-${x.k}">${x.n}</h5><div class="pgrid">${x.list.map(tile).join("")}</div>`).join("")+`<div style="height:40px"></div>`;
-   body.scrollTop=0;const on=chips.querySelector(".on");if(on)on.scrollIntoView({inline:"center",block:"nearest"})};
+   body.scrollTop=0;const on=chips.querySelector(".on");if(on)on.scrollIntoView({inline:"center",block:"nearest"});if(cur.k=="groc"&&cq.value.trim())crun()};
   // Beshr 2026-11-24: the window grows out of the tapped category tile and shrinks back into it (no side slide)
    let src=null;const EZ="cubic-bezier(.3,.6,.2,1)";
    const rectIn=el=>{const a=el.getBoundingClientRect(),c=cw.getBoundingClientRect(),k=c.width/cw.offsetWidth||1;return `inset(${(a.top-c.top)/k}px ${(c.right-a.right)/k}px ${(c.bottom-a.bottom)/k}px ${(a.left-c.left)/k}px round 14px)`};
    const open=(k,el)=>{src=el;fill(k);const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);cw.style.left=cw.style.right=-off+"px";
     cw.style.transition="none";cw.classList.add("on","grow");cw.setAttribute("aria-hidden","false");cw.style.clipPath=el?rectIn(el):"inset(0)";cw.offsetWidth;
     cw.style.transition=`clip-path .46s ${EZ}`;cw.style.clipPath="inset(0px 0px 0px 0px round 0px)";requestAnimationFrame(()=>cw.classList.remove("grow"))};
-   const shut=()=>{cw.classList.add("grow");cw.style.transition=`clip-path .38s ${EZ}`;cw.style.clipPath=src?rectIn(src):"inset(50% 50% 50% 50%)";
+   const shut=()=>{cq.value="";cx.hidden=true;cq.blur();cw.classList.add("grow");cw.style.transition=`clip-path .38s ${EZ}`;cw.style.clipPath=src?rectIn(src):"inset(50% 50% 50% 50%)";
     setTimeout(()=>{cw.classList.remove("on","grow");cw.style.clipPath="";cw.setAttribute("aria-hidden","true")},380)};
    window._cwSt=()=>cw.classList.contains("on")&&cur?{k:cur.k,who}:null;window._cwOpen=(k,w)=>{who=w||"m";fill(k);who=w||"m";fill(k);src=document.querySelector(`.ctile[data-cat="${k}"]`);const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);cw.style.left=cw.style.right=-off+"px";cw.style.transition="none";cw.style.clipPath="";cw.classList.add("on");cw.setAttribute("aria-hidden","false")};
    seg.onclick=ev=>{const b=ev.target.closest("[data-who]");if(b&&b.dataset.who!=who){who=b.dataset.who;fill(cur.k);body.animate([{opacity:0},{opacity:1}],{duration:220})}};

@@ -95,8 +95,8 @@ ok(/fileBlock\(f,5e5\)/.test(blk), "photo is shrunk (~0.5 MP) before it is sent"
 ok(/\.sbp\{[^}]*width:var\(--bt,44px\);height:var\(--bt,44px\)/.test(css) && /\.sbc\{[^}]*width:var\(--bt,44px\);height:var\(--bt,44px\)/.test(css) && /\.sbi\{[^}]*height:var\(--bt,44px\)/.test(css), "44px tap targets (--bt = 44 / app scale)");
 ok(/setProperty\("--bt",Math\.ceil\(44\/s\)/.test(app), "--bt is set from the app scale, so 44 stays 44 real pixels at 320");
 ok(/\.sbi input\{[^}]*font:inherit;font-size:16px/.test(css), "16px input (no iOS zoom)");
-ok(/CACHE = "wallet-v230"/.test(sw), "sw.js cache wallet-v230");
-ok(/new\/app\.js\?v=116/.test(idx) && /new\/style\.css\?v=89/.test(idx) && /wlogic\.js\?v=222/.test(idx), "index.html ?v bumped");
+ok(/CACHE = "wallet-v231"/.test(sw), "sw.js cache wallet-v231");
+ok(/new\/app\.js\?v=117/.test(idx) && /new\/style\.css\?v=90/.test(idx) && /wlogic\.js\?v=222/.test(idx), "index.html ?v bumped");
 ok(/window\._ptSync=\(\)=>\{app\.querySelectorAll\("#cw \.ptadd\[data-add\],#ssr \.ptadd\[data-add\]"\)/.test(app), "list steppers refresh in search results too");
 // results cover mine + other shoppers across all categories
 ok(/CATS\.forEach\(c=>c\.mine\.concat\(c\.oth\)/.test(blk), "all categories, my items + other shoppers' items");

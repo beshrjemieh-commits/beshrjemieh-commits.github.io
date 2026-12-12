@@ -1,10 +1,10 @@
 # BRIEF: the current Smart Wallet release
 Update this before each release; the build gate (tools/hooks/build-gate.sh) blocks app-file edits without it.
 
-- Goal: v230 (Beshr, 11 Dec, voice): items bought by weight show their price per kilo, not the total paid, so stores and dates compare fairly. Packs (500 g, 5 kg) stay as they are.
-- Output: new/app.js weighed-item rule (perKg) used for his prices, other shoppers' prices and the Store catalog; "per kg" / "للكيلو" size label; sw.js wallet-v230; index.html app.js?v=116; tests/v230-per-kg.test.js.
-- Limits: display only, no change to saved rows (old weighed rows get the rate too, nothing rewritten); public repo, fake data only; one screen's worth of change (small fix, Amin checks on phone).
-- Done when: all tests in tests/ pass; a 4.568 kg item at 136.99 shows 29.99 per kg; weighed buys of the same item at different weights land in one row per item; EN 390 and AR 320 shots look right.
-- Entry: new/app.js model() prices map, community "others", catsOf(), szOf().
-- Traps: bill re-read de-dupe must still match the raw saved price and key; photos keyed by the old item|size key.
-- Proof back: commit hash, test output, EN/AR phone shots.
+- Goal: v231 (Beshr, 12 Dec, voice): a search bar inside the Groceries page, the same search that is on the Store's main page, so he can find an item without leaving Groceries.
+- Output: new/app.js #cw bar (#cwq, #cwx) under the category chips, shown on Groceries only; crun() uses WL.srchFind + the same tiles over Groceries (my items + other shoppers); empty bar = normal page; new/style.css .cwsb; sw.js wallet-v231; index.html app.js?v=117, style.css?v=90; tests/v231-groc-search.test.js.
+- Limits: search only, nothing saved; other categories unchanged; public repo, fake data only; small fix (about 15 changed lines).
+- Done when: all tests in tests/ pass; typing in the Groceries bar shows matching tiles and hides the tabs; clearing, switching category or closing brings the normal page back; a result tile opens its product page.
+- Entry: new/app.js category window (#cw) fill(), shut(), tclick.
+- Traps: fill() is called again by the My items toggle and redraws; it must keep the results while a word is typed.
+- Proof back: commit hash, test output. Phone shots not possible in this cloud session (browser download blocked).
