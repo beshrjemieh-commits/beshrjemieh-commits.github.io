@@ -239,14 +239,19 @@
     const asOf = String(bs.asOf || "0000-00-00"), at = +bs.at || 0;
     const after = x => x.date > asOf || (x.date == asOf && (+x.createdAt || 0) > at);
     const out = banksOf(bs).map(b => ({ id: b.id, name: b.name, start: b.start, paid: 0 }));
-    let cashPaid = 0, loose = 0;
+    let cashPaid = 0, cashIn = 0, loose = 0;
     (ex || []).forEach(x => { if (!after(x)) return; const a = +x.amount || 0, f = x.from || "";
+      if (x.xfer) { // a move between my own accounts: leaves one, enters the other, never counted as spending
+        const t = x.to || "";
+        if (f == "cash") cashPaid += a; else if (f == "bank") { const o = out.find(b => b.id == "" || b.id == "bank"); if (o) o.paid += a; } else if (BANK_ID.test(f)) { const o = out.find(b => "b:" + b.id == f); if (o) o.paid += a; }
+        if (t == "cash") cashIn += a; else if (t == "bank") { const o = out.find(b => b.id == "" || b.id == "bank"); if (o) o.paid -= a; } else if (BANK_ID.test(t)) { const o = out.find(b => "b:" + b.id == t); if (o) o.paid -= a; }
+        return; }
       if (f == "cash") cashPaid += a;
       else if (f == "bank") { const o = out.find(b => b.id == "" || b.id == "bank"); if (o) o.paid += a; else loose += a; }
       else if (BANK_ID.test(f)) { const o = out.find(b => "b:" + b.id == f); if (o) o.paid += a; else loose += a; }
       else loose += a; });
     const c = +bs.cash || 0;
-    return { cash: { start: c, paid: cashPaid, left: c - cashPaid }, banks: out.map(b => Object.assign(b, { left: b.start - b.paid })), unsorted: loose };
+    return { cash: { start: c, paid: cashPaid, left: c - cashPaid + cashIn }, banks: out.map(b => Object.assign(b, { left: b.start - b.paid })), unsorted: loose };
   }
   function lineView(planned, spent) { const p = Math.max(0, +planned || 0), s = Math.max(0, +spent || 0); return { planned: p, spent: s, left: p - s, over: s > p && p > 0 }; }
 
