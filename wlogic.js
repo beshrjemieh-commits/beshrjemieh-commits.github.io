@@ -226,7 +226,36 @@
   // the photo answer: one short product name, or "" when it is not usable
   function photoName(o) { const n = norm(o && (o.name != null ? o.name : o.item)).replace(/[{}\[\]"]/g, "").slice(0, 60); return n.length >= 2 ? n : ""; }
 
-  const WL = { sNorm, sWords, srchScore, srchFind, photoName, sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView, isShortcutId, gateKey };
+  // 2026-12 (Omar, items 6+7): each bank's balance = its start amount minus the payments logged from it; each budget line = planned, spent, left.
+  // from: "cash" | "bank" (old single bank) | "b:<id>" (a named bank). A payment counts only if it came after the start (same rule as the total balance).
+  const BANK_ID = /^b:[a-z0-9]{1,12}$/;
+  function banksOf(bs) { // bank list from the saved balance; an old single "bank" amount becomes one bank called Bank
+    if (!bs) return [];
+    if (Array.isArray(bs.banks)) return bs.banks.filter(b => b && /^[a-z0-9]{1,12}$/.test(String(b.id))).map(b => ({ id: String(b.id), name: String(b.name || "Bank").slice(0, 30), start: +b.start || 0 }));
+    return [{ id: "", name: "Bank", start: +bs.bank || 0 }];
+  }
+  function bankBalances(bs, ex) {
+    if (!bs) return null;
+    const asOf = String(bs.asOf || "0000-00-00"), at = +bs.at || 0;
+    const after = x => x.date > asOf || (x.date == asOf && (+x.createdAt || 0) > at);
+    const out = banksOf(bs).map(b => ({ id: b.id, name: b.name, start: b.start, paid: 0 }));
+    let cashPaid = 0, cashIn = 0, loose = 0;
+    (ex || []).forEach(x => { if (!after(x)) return; const a = +x.amount || 0, f = x.from || "";
+      if (x.xfer) { // a move between my own accounts: leaves one, enters the other, never counted as spending
+        const t = x.to || "";
+        if (f == "cash") cashPaid += a; else if (f == "bank") { const o = out.find(b => b.id == "" || b.id == "bank"); if (o) o.paid += a; } else if (BANK_ID.test(f)) { const o = out.find(b => "b:" + b.id == f); if (o) o.paid += a; }
+        if (t == "cash") cashIn += a; else if (t == "bank") { const o = out.find(b => b.id == "" || b.id == "bank"); if (o) o.paid -= a; } else if (BANK_ID.test(t)) { const o = out.find(b => "b:" + b.id == t); if (o) o.paid -= a; }
+        return; }
+      if (f == "cash") cashPaid += a;
+      else if (f == "bank") { const o = out.find(b => b.id == "" || b.id == "bank"); if (o) o.paid += a; else loose += a; }
+      else if (BANK_ID.test(f)) { const o = out.find(b => "b:" + b.id == f); if (o) o.paid += a; else loose += a; }
+      else loose += a; });
+    const c = +bs.cash || 0;
+    return { cash: { start: c, paid: cashPaid, left: c - cashPaid + cashIn }, banks: out.map(b => Object.assign(b, { left: b.start - b.paid })), unsorted: loose };
+  }
+  function lineView(planned, spent) { const p = Math.max(0, +planned || 0), s = Math.max(0, +spent || 0); return { planned: p, spent: s, left: p - s, over: s > p && p > 0 }; }
+
+  const WL = { banksOf, bankBalances, lineView, sNorm, sWords, srchScore, srchFind, photoName, sizeKey, sameProduct, cheaperElsewhere, matchStatement, cleanLines, setupSteps, dayNo, MAX_AGE, windowDate, recentRows, smsStatus, smsLine, agoWords, makeGate, errCause, errText, WARN_DAYS, rejectView, isShortcutId, gateKey };
   root.WL = WL;
   if (typeof module !== "undefined" && module.exports) module.exports = WL;
 })(typeof window !== "undefined" ? window : globalThis);

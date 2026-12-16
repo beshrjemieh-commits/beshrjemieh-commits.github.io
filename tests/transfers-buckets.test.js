@@ -1,0 +1,12 @@
+const assert=require("assert");const R=__dirname+"/../";
+const WL=require(R+"wlogic.js"),WBK=require(R+"new/buckets.js");
+const bs={cash:0,banks:[{id:"bank",name:"Alrajhi",start:5000},{id:"a1",name:"Albilad",start:5580.5},{id:"ca",name:"Canada",start:0},{id:"tr",name:"Turkey",start:0}],asOf:"2026-12-01",at:1};
+const ex=[{date:"2026-12-05",amount:3000,from:"b:a1",to:"b:ca",xfer:1},{date:"2026-12-06",amount:1000,from:"b:a1",to:"b:tr",xfer:1},{date:"2026-12-07",amount:200,from:"b:a1"},{date:"2026-12-08",amount:100,from:"cash",to:"b:bank",xfer:1}];
+const r=WL.bankBalances(bs,ex);console.log(r.banks.map(b=>b.name+" "+b.left).join(" | "),"cash",r.cash.left,"unsorted",r.unsorted);
+assert.deepStrictEqual(r.banks.map(b=>b.left),[5100,1380.5,3000,1000]);assert.strictEqual(r.cash.left,-100);
+const spend=ex.filter(x=>!x.xfer).reduce((a,x)=>a+x.amount,0);assert.strictEqual(spend,200);
+const xin={};ex.filter(x=>x.xfer).forEach(x=>{const k="t:"+x.to.replace(/^b:/,"");xin[k]=(xin[k]||0)+x.amount});
+const v=WBK.bucketsView({items:[{id:"b0",name:"Must pay",pct:30,g:"Must pay"},{id:"b1",name:"Living",pct:23,g:"Living"},{id:"b2",name:"Canada savings",pct:29,g:"t:ca"},{id:"b3",name:"Turkey savings",pct:18,g:"t:tr"}]},8500,Object.assign({"Must pay":0,Living:200},xin));
+console.log(v.rows.map(b=>b.name+" "+b.actual+"/"+b.planned+" left "+b.left).join(" | "),"total",v.total,v.ok);
+assert.deepStrictEqual(v.rows.map(b=>b.planned),[2550,1955,2465,1530]);assert.deepStrictEqual(v.rows.map(b=>b.actual),[0,200,3000,1000]);assert.ok(v.ok);
+console.log("ALL OK");
