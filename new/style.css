@@ -702,3 +702,6 @@ html.l2 .hnewb{white-space:nowrap;margin-inline-start:6px;vertical-align:1px;bac
 /* v228: Home dims under the Forsa sheet; the Home heading fades out instead of overlapping the sheet header */
 #fdim{position:absolute;inset:0;background:rgba(15,42,74,.5);opacity:0;pointer-events:none;z-index:39;transition:opacity .4s cubic-bezier(.3,.6,.2,1)}#fdim.on{opacity:1}.hd{transition:opacity .25s}
 @media (prefers-reduced-motion:reduce){#fdim,.hd,#fw>*{transition:none}}
+
+/* v231 Groceries search bar (same look as the Store bar) */
+.cwsb{padding:0 16px 10px;background:#fff;flex:none}.cwsb .sbi{background:#F8FAFC}.cwbody .cwsr{margin-top:12px}

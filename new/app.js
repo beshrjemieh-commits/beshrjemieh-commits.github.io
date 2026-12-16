@@ -20,7 +20,7 @@ const pad=n=>String(n).padStart(2,"0"),ymd=d=>`${d.getFullYear()}-${pad(d.getMon
 // size to show: his own, else the guess as "≈500 g" (Arabic units)
 // his size vs the photo pack size, same unit family only (else 1): "1.5 L" vs "500 ml" = 3
 const qAmt=t=>{t=AR_D(String(t||"")).toLowerCase().replace(/٫/g,".").replace(/(كيلو(?:جرام|غرام)?|كجم|كغ)/g,"kg").replace(/(غرام|جرام|جم|غم|غ)(?![\u0600-\u06FF])/g,"g").replace(/(ملل|مللي|مل)(?![\u0600-\u06FF])/g,"ml").replace(/(لتر|ل)(?![\u0600-\u06FF])/g,"l").replace(/(حبات|حبة|حبه|قطع|قطعة)/g,"pcs");const m=t.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|pcs|packs?)(?![a-z])/);if(!m)return null;const k=t.match(/(\d+)\s*[×x*]\s*\d/),n=+m[1]*(m[2]=="kg"||m[2]=="l"?1000:1)*(k&&k.index<m.index?+k[1]:1);return {n,f:/^(kg|g)$/.test(m[2])?"w":/^(ml|l)$/.test(m[2])?"v":"c"}},qRatio=(a,b)=>{const x=qAmt(a),y=qAmt(b);return x&&y&&x.f==y.f&&y.n>0?x.n/y.n:1};
-const szOf=x=>x.usz||x.size||(x.sg?"≈"+(AR?x.sg.replace(/(\d\s*)(kg|g|ml|l|pcs|packs?)(?![a-z])/gi,(_,d,u)=>d+({kg:"كغ",g:"غ",ml:"مل",l:"لتر",pcs:"حبات",pack:"عبوة",packs:"عبوات"})[u.toLowerCase()]):x.sg):"");
+const szOf=x=>x.size=="per kg"&&!x.usz?tx("per kg","للكيلو"):x.usz||x.size||(x.sg?"≈"+(AR?x.sg.replace(/(\d\s*)(kg|g|ml|l|pcs|packs?)(?![a-z])/gi,(_,d,u)=>d+({kg:"كغ",g:"غ",ml:"مل",l:"لتر",pcs:"حبات",pack:"عبوة",packs:"عبوات"})[u.toLowerCase()]):x.sg):"");
 // v212 shared product names: same match key as the server (private.canon in product-names-v1.sql; mirror of wallet/product-names/canon.js)
 const CN_END = `(?![a-z${'\\u0600-\\u06FF'}])`;
 function canon(item, size) {
@@ -36,6 +36,9 @@ function canon(item, size) {
 }
 const canonK=k=>{k=String(k||"");const i=k.lastIndexOf("|");return i<0?canon(k,""):canon(k.slice(0,i),k.slice(i+1))};
 const norm=s=>String(s||"").trim().replace(/\s+/g," "),keyOf=p=>(norm(p.item)+"|"+norm(p.size)).toLowerCase();
+// v230 (Beshr 2026-12-11): an item bought by weight (a loose weight like 4.568 kg, not a 0.5/1/5 kg pack) shows its price per kilo; "per kg" rows already are
+const perKg=(size,price)=>{const t=AR_D(size).trim().toLowerCase();if(/^(per\s*kg|\/\s*kg|للكيلو|بالكيلو)$/.test(t))return {size:"per kg",price};const m=t.match(/^(\d+\.\d+)\s*(kg|kgs|كغ|كجم|كيلو)$/),w=m?+m[1]:0;return w>0&&Math.abs(w*4-Math.round(w*4))>1e-6&&price>0?{size:"per kg",price:Math.round(price/w*100)/100}:null};
+const wtd=p=>{const k=perKg(p.size,p.price);return k?Object.assign(p,{ok:keyOf(p),paid:p.price},k):p};
 const DCOL=["#0F2A4A","#2F5583","#5B82B0","#8FB0D3","#BFD2E6","#F59E0B","#CBD5E1"];
 const K={
  line:(a,c,p,o={})=>{const w=o.w||172,h=o.h||46,mx=Math.max(...a),mn=Math.min(...a),n=Math.max(2,Math.ceil(a.length*p)),P=a.slice(0,n).map((v,i)=>[i*(w-6)/(a.length-1)+3,4+(h-8)*(1-(v-mn)/(mx-mn||1))]),d=P.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+","+q[1].toFixed(1)).join(""),L=P.at(-1);
@@ -211,13 +214,13 @@ function model(R){
  const planOf=k=>+((plan[k]||{}).plan)||0,vis=items.filter(i=>!hidden.has(i.k));
  // prices
  const hold=heldOf(set.review,by.prices);
- const prices=by.prices.filter(p=>!hold.ids.has(String(p.id))).map(p=>({lk:String(p.lk||""),item:norm(p.item),size:norm(p.size),store:norm(p.store).replace(/\s*\((shared|online)\)/i,m=>m),price:+p.price||0,date:String(p.date||""),createdAt:+p.createdAt||0})).filter(p=>p.item&&p.price>0);
+ const prices=by.prices.filter(p=>!hold.ids.has(String(p.id))).map(p=>({lk:String(p.lk||""),item:norm(p.item),size:norm(p.size),store:norm(p.store).replace(/\s*\((shared|online)\)/i,m=>m),price:+p.price||0,date:String(p.date||""),createdAt:+p.createdAt||0})).filter(p=>p.item&&p.price>0).map(wtd);
  const groups=new Map();prices.forEach(p=>{const k=keyOf(p);if(!groups.has(k))groups.set(k,{k,item:p.item,size:p.size,recs:[]});groups.get(k).recs.push(p)});
  const photos={};(R.cphotos||[]).forEach(x=>{if(x&&x.key&&/^https:\/\//.test(x.url||""))photos[String(x.key)]=String(x.url)});by.products.forEach(x=>{if(x.key&&x.url)photos[String(x.key)]=String(x.url)});
  // 2026-11-29 (Beshr via Data): a bill line with no size gets a size guessed from its price (sizeGuess) + the photo pack's shelf price (ref, only to sanity-check his price, never shown)
  const phC={};Object.entries(photos).forEach(([k,u])=>{const c=canonK(k);if(c&&!phC[c])phC[c]=u});const phOf=k=>photos[k]||phC[canonK(k)]||"";
  const pinf={};by.products.forEach(x=>{if(x.key)pinf[String(x.key).toLowerCase()]={sg:norm(x.sizeGuess).slice(0,30),ref:+x.ref||0}});
- const G2=[...groups.values()].map(g=>{g.recs.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.createdAt-a.createdAt);const st=new Map();g.recs.forEach(r=>{if(!st.has(r.store))st.set(r.store,r)});g.stores=[...st.values()].sort((a,b)=>a.price-b.price);g.best=g.stores[0];g.last=g.recs[0];g.photo=phOf(g.k)||(g.recs.find(r=>r.lk&&phC[r.lk])||{lk:"-"}).lk.replace(/.*/,l=>phC[l]||"");g.grp=grpOf(g.recs.map(x=>x.store),g.item);const pi=pinf[g.k]||{};g.usz=norm((set.sizes||{})[g.k]).slice(0,30);g.sg=g.size||g.usz?"":pi.sg||"";const rf=pi.ref*(g.usz&&pi.sg?qRatio(g.usz,pi.sg):1);g.chk=rf>0&&(g.best.price<rf*.4||g.best.price>rf*2.5);
+ const G2=[...groups.values()].map(g=>{g.recs.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||b.createdAt-a.createdAt);const st=new Map();g.recs.forEach(r=>{if(!st.has(r.store))st.set(r.store,r)});g.stores=[...st.values()].sort((a,b)=>a.price-b.price);g.best=g.stores[0];g.last=g.recs[0];g.photo=phOf(g.k)||(g.recs.map(r=>r.ok&&phOf(r.ok)).find(Boolean))||(g.recs.find(r=>r.lk&&phC[r.lk])||{lk:"-"}).lk.replace(/.*/,l=>phC[l]||"");g.grp=grpOf(g.recs.map(x=>x.store),g.item);const pi=pinf[g.k]||{};g.usz=norm((set.sizes||{})[g.k]).slice(0,30);g.sg=g.size||g.usz?"":pi.sg||"";const rf=pi.ref*(g.usz&&pi.sg?qRatio(g.usz,pi.sg):1);g.chk=rf>0&&(g.best.price<rf*.4||g.best.price>rf*2.5);
   const hist=g.recs.filter(r=>r.store==g.last.store).slice(0,8).reverse();g.hist=hist.map(r=>r.price);g.drop=hist.length>1&&hist.at(-1).price<hist.at(-2).price?{from:hist.at(-2).price,to:hist.at(-1).price}:null;return g}).sort((a,b)=>(b.last.date||"").localeCompare(a.last.date||""));
  const shopKeys=((set.shopping||{}).keys||[]).map(String),list=shopKeys.map(k=>G2.find(g=>g.k==k)).filter(Boolean);
  // deals
@@ -225,7 +228,7 @@ function model(R){
  const hunt=set.hunt||{};
  const debts=by.debts.map(d=>({id:d.id,name:String(d.name||"Debt"),total:+d.total||0,paid:+d.paid||0})),goals=by.goals.map(g=>({id:g.id,name:String(g.name||"Goal"),target:+g.target||0,saved:+g.saved||0}));
  const mineK=new Set(G2.map(g=>(g.item+"|"+g.size).toLowerCase())),ob=new Map();
- (R.community||[]).forEach(c=>{const it=norm(c.item),sz=norm(c.size),st=norm(c.store),pr=+c.price||0;if(!it||!(pr>0)||/\((shared|online)\)/i.test(st))return;const k=(it+"|"+sz).toLowerCase();if(mineK.has(k))return;const o=ob.get(k);if(!o||pr<o.price)ob.set(k,{k,item:it,size:sz,store:st,price:pr,people:+c.people||1,date:String(c.last_date||"")})});
+ (R.community||[]).forEach(c=>{const it=norm(c.item),st=norm(c.store),w=perKg(norm(c.size),+c.price||0),sz=w?w.size:norm(c.size),pr=w?w.price:+c.price||0;if(!it||!(pr>0)||/\((shared|online)\)/i.test(st))return;const k=(it+"|"+sz).toLowerCase();if(mineK.has(k))return;const o=ob.get(k);if(!o||pr<o.price)ob.set(k,{k,item:it,size:sz,store:st,price:pr,people:+c.people||1,date:String(c.last_date||"")})});
  const others=[...ob.values()].map(o=>Object.assign(o,{grp:grpOf([o.store],o.item)})).sort((a,b)=>a.item.localeCompare(b.item));
  const _raw={};by.expenses.concat(by.goals,by.income).forEach(x=>{if(x&&x.id)_raw[x.id]=Object.fromEntries(Object.entries(x).filter(([k])=>k!="id"&&k!="user_id"))});
  const fset=Object.assign({acted:{}},set.forsa||{});
@@ -423,7 +426,7 @@ function subsOf(gk,list){if(gk!="groc")return list.length?[{k:"all",n:grpName(gk
 const p2=v=>v.toFixed(v%1?2:0),GIC={groc:"basket",cafe:"coffee",food:"fork-knife",elec:"device-mobile",home:"couch",other:"package"};
 // v190: unique items per group (an item added from other shoppers shows on both tabs)
 const nU=c=>new Set(c.mine.concat(c.oth).map(x=>x.k)).size;
-function catsOf(m){if(m._cats)return m._cats;const cb=new Map();(m.community||[]).forEach(c=>{const k=(norm(c.item)+"|"+norm(c.size)).toLowerCase(),pr=+c.price;if(!norm(c.item))return;if(!k||!(pr>0))return;if(!cb.has(k))cb.set(k,[]);cb.get(k).push({store:norm(c.store).replace(/\s*\((shared|online)\)/i,""),price:pr})});
+function catsOf(m){if(m._cats)return m._cats;const cb=new Map();(m.community||[]).forEach(c=>{const w=perKg(norm(c.size),+c.price||0),k=(norm(c.item)+"|"+(w?w.size:norm(c.size))).toLowerCase(),pr=w?w.price:+c.price;if(!norm(c.item))return;if(!k||!(pr>0))return;if(!cb.has(k))cb.set(k,[]);cb.get(k).push({store:norm(c.store).replace(/\s*\((shared|online)\)/i,""),price:pr})});
  // v188 (QA): compare prices only for the same item AND size, never 600g against no size
  const rg=(item,size,own)=>{const seen=new Set(),a=own.concat(cb.get((item+"|"+(size||"")).toLowerCase())||[]).filter(x=>x.price>0).sort((x,y)=>x.price-y.price).filter(x=>{const k=x.store.toLowerCase()+"|"+x.price;if(seen.has(k))return false;seen.add(k);return true});return {lo:a[0],hi:a.at(-1),all:a}};
  const mine=m.G2.map(g=>Object.assign({t:"m",k:g.k,item:g.item,size:g.size,usz:g.usz,sg:g.sg,chk:g.chk,photo:g.photo,grp:g.grp,g},rg(g.item,g.size,g.stores.map(r=>({store:r.store.replace(/\s*\((shared|online)\)/i,""),price:r.price,date:r.date}))))),
@@ -915,7 +918,7 @@ function start(m,soft){window._fwOn=0; // v228: a rebuild never leaves the Home 
      out.innerHTML=`<input class="txt bst" value="${esc(r.store)}" placeholder="${tx("Store","المتجر")}"><div class="bmeta">${esc(r.date)}${r.total?` · ${tx("Total","المجموع")} ${M(r.total)}`:""}</div><div class="bcheap" hidden></div><div class="blist">${items.map((x,i)=>`<label class="bit"><input type="checkbox" checked data-i="${i}"><span>${esc(nmI(x.item))}${x.size?` <small class="ds">${esc(x.size)}</small>`:""}</span><b>${M(x.price.toFixed(x.price%1?2:0))}</b></label>`).join("")}</div><button class="go" id="bsv">${tx(`Save ${items.length} prices`,`احفظ ${items.length} سعر`)}</button>`;
      {let recent=[];const bc=out.querySelector(".bcheap"),bs=out.querySelector(".bst"),cs=()=>{if(!bc.isConnected)return;let c=null;try{c=WL.cheaperElsewhere(items,bs.value,recent,m.today)}catch(e){}bc.hidden=!c;bc.innerHTML=c?`${PH("tag")}<span>${cheapLine(c)}</span>`:"";if(c&&!bc.dataset.t){bc.dataset.t=1;window.track&&window.track("cheaper_shown","bills","")}};recentPrices().then(rows=>{recent=rows;cs()});bs.oninput=cs}
      const b=document.getElementById("bsv"),cnt=()=>{const n=out.querySelectorAll(".bit input:checked").length;b.textContent=tx(`Save ${n} prices`,`احفظ ${n} سعر`);b.disabled=!n};out.querySelectorAll(".bit input").forEach(c=>c.onchange=cnt);
-     b.onclick=async()=>{b.disabled=true;const store=norm(out.querySelector(".bst").value).slice(0,60),billId=newId(),have=new Set(m.G2.flatMap(g=>g.recs.map(p=>(g.k+"|"+p.price.toFixed(2)+"|"+p.store).toLowerCase())));let ok=0;
+     b.onclick=async()=>{b.disabled=true;const store=norm(out.querySelector(".bst").value).slice(0,60),billId=newId(),have=new Set(m.G2.flatMap(g=>g.recs.map(p=>((p.ok||g.k)+"|"+(p.paid||p.price).toFixed(2)+"|"+p.store).toLowerCase())));let ok=0;
       try{await put("bills",billId,{store,date:r.date,total:r.total||0,name:String(f.name||"Bill").slice(0,100),createdAt:Date.now()});
        for(const c of out.querySelectorAll(".bit input:checked")){const x=items[+c.dataset.i],k=keyOf(x);if(have.has((k+"|"+x.price.toFixed(2)+"|"+store).toLowerCase()))continue;await put("prices",newId(),Object.assign({item:x.item,price:x.price,store,size:x.size,date:r.date,billId,createdAt:Date.now()},x.lk?{lk:x.lk}:{}));ok++}
        await put("bills",billId,{store,date:r.date,total:r.total||0,name:String(f.name||"Bill").slice(0,100),added:ok,createdAt:Date.now(),read:rd,skipped:[...out.querySelectorAll(".bit input:not(:checked)")].map(c=>+c.dataset.i)});
@@ -980,8 +983,9 @@ ${q}`;
   chips()})};
  document.querySelector(".srch").onclick=()=>openSearch();
  // ---- Store category window (Beshr 2026-11-24: like a grocery app: categories, item tiles, small store name, lowest vs highest price) ----
- { const CATS=catsOf(m);app.insertAdjacentHTML("beforeend",`<div id="cw" aria-hidden="true"><div class="cwh"><button class="cwb" aria-label="${tx("Back","رجوع")}">${PH("caret-left")}</button><b class="cwt"></b><span class="cwn"></span></div><div class="cwc"></div><div class="cwseg"></div><div class="cwtabs"></div><div class="cwbody"></div><button class="cwlist" hidden></button></div>`);
+ { const CATS=catsOf(m);app.insertAdjacentHTML("beforeend",`<div id="cw" aria-hidden="true"><div class="cwh"><button class="cwb" aria-label="${tx("Back","رجوع")}">${PH("caret-left")}</button><b class="cwt"></b><span class="cwn"></span></div><div class="cwc"></div><div class="cwsb" style="display:none"><label class="sbi">${PH("magnifying-glass")}<input id="cwq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${tx("Search groceries","دوّر في البقالة")}" aria-label="${tx("Search groceries","دوّر في البقالة")}"><button type="button" id="cwx" class="sbc" hidden aria-label="${tx("Clear","امسح")}">${PH("x")}</button></label></div><div class="cwseg"></div><div class="cwtabs"></div><div class="cwbody"></div><button class="cwlist" hidden></button></div>`);
   const cw=document.getElementById("cw"),body=cw.querySelector(".cwbody"),tabs=cw.querySelector(".cwtabs"),chips=cw.querySelector(".cwc"),seg=cw.querySelector(".cwseg");let who="m";
+  const cq=cw.querySelector("#cwq"),cx=cw.querySelector("#cwx"),csb=cw.querySelector(".cwsb");
   // + on a tile turns into a small − qty + stepper, like grocery apps (Beshr 2026-11-24); − at 1 removes it
   const ptStep=k=>m.shopKeys.includes(k)?`<i class="ptadd on" data-add="${esc(k)}"><b data-tq="-">−</b><span>${Math.max(1,+m.shopQty[k]||1)}</span><b data-tq="+">+</b></i>`:`<i class="ptadd" data-add="${esc(k)}">+</i>`;
   const pill=()=>{const p=cw.querySelector(".cwlist"),n=m.shopKeys.length;p.hidden=!n;p.innerHTML=`${PH("basket")}<span>${tx("View list","عرض القائمة")}</span><b>${n}</b>`};
@@ -989,7 +993,11 @@ ${q}`;
   window._ptSync=()=>{app.querySelectorAll("#cw .ptadd[data-add],#ssr .ptadd[data-add]").forEach(el=>{el.outerHTML=ptStep(el.dataset.add)});pill()};
   const tile=x=>`<button class="pt" data-t="${x.t}" data-pk="${esc(x.k)}"><span class="pti">${x.t=="m"?ptStep(x.k):`<i class="ptadd" data-oadd="${esc(x.k)}" aria-label="${tx("Add to list","أضفه للقائمة")}">+</i>`}${x.photo?`<img src="${esc(x.photo)}" alt="" loading="lazy">`:PH(GIC[x.grp]||"shopping-cart")}</span><span class="ptn">${esc(nmI(x.item))}</span><span class="pts"><bdi>${esc(szOf(x))}</bdi></span><span class="ptp"><b>${M(p2(x.lo.price))}</b>${!x.chk&&x.hi&&x.hi.price>x.lo.price?`<s>${M(p2(x.hi.price))}</s>`:""}</span>${x.chk?`<span class="ptsv pchk">${tx("Check price/size?","تأكد من السعر/الحجم؟")}</span>`:x.hi&&x.hi.price>x.lo.price?`<span class="ptsv">${tx("Save","توفير")} ${M(p2(x.hi.price-x.lo.price))}</span>`:""}<span class="ptst"><bdi>${esc(nmS(x.lo.store))}</bdi>${x.all.length>1?tx(` · ${x.all.length} prices`,` · ${x.all.length} أسعار`):""}</span></button>`;
   let cur=null;
-  const fill=k=>{pill();if(k!=(cur&&cur.k))who="m";cur=CATS.find(c=>c.k==k)||CATS[0];if(!cur)return;cw.querySelector(".cwt").textContent=grpName(cur.k);cw.querySelector(".cwn").textContent=nU(cur)==1?tx("1 item","غرض واحد"):tx(`${nU(cur)} items`,`${nU(cur)} غرض`);
+  // ---- v231 Groceries search (Beshr 2026-12-12): same matcher (WL.srchFind) and tiles as the Store search, inside the open category; empty bar = the normal page ----
+  const crun=()=>{const v=cq.value.trim();cx.hidden=!v;if(!v){fill(cur.k);return}const seen=new Set(),rows=[];cur.mine.concat(cur.oth).forEach(x=>{if(seen.has(x.k))return;seen.add(x.k);rows.push({id:x,fields:[x.item,nmI(x.item),x.size,szOf(x)].concat(x.all.reduce((a,r)=>a.concat([r.store,nmS(r.store)]),[]))})});
+   const hit=WL.srchFind(v,rows,SYN);seg.style.display="none";tabs.style.display="none";body.innerHTML=(hit.length?`<div class="pgrid cwsr">${hit.map(tile).join("")}</div>`:`<div class="ssnone cwsr">${PH("magnifying-glass")}<b>${tx("No match","ما لقينا شي")}</b><small>${tx("Try a shorter word.","جرّب كلمة أقصر.")}</small></div>`)+`<div style="height:40px"></div>`;body.scrollTop=0};
+  cq.oninput=crun;cq.onkeydown=ev=>{if(ev.key=="Enter"){ev.preventDefault();cq.blur()}};cx.onclick=()=>{cq.value="";crun();cq.focus()};
+  const fill=k=>{pill();if(k!=(cur&&cur.k)){who="m";cq.value="";cx.hidden=true}cur=CATS.find(c=>c.k==k)||CATS[0];if(!cur)return;csb.style.display=cur.k=="groc"?"":"none";cw.querySelector(".cwt").textContent=grpName(cur.k);cw.querySelector(".cwn").textContent=nU(cur)==1?tx("1 item","غرض واحد"):tx(`${nU(cur)} items`,`${nU(cur)} غرض`);
    chips.innerHTML=CATS.map(c=>`<button data-cat="${c.k}" class="${c.k==cur.k?"on":""}">${PH(GIC[c.k])}<span>${grpName(c.k)}</span></button>`).join("");
    // My items / Other shoppers stay apart (toggle); inside, supermarket-style subcategories (Beshr 2026-11-24)
    if(who=="o"&&!cur.oth.length)who="m";if(who=="m"&&!cur.mine.length&&cur.oth.length)who="o";
@@ -997,14 +1005,14 @@ ${q}`;
    const list=who=="o"?cur.oth:cur.mine,parts=subsOf(cur.k,list);
    tabs.innerHTML=parts.map((x,i)=>`<button data-sec="${x.k}" class="${i?"":"on"}">${x.n} <span>${x.list.length}</span></button>`).join("");tabs.style.display=parts.length>1?"":"none";
    body.innerHTML=parts.map(x=>`<h5 id="cw-${x.k}">${x.n}</h5><div class="pgrid">${x.list.map(tile).join("")}</div>`).join("")+`<div style="height:40px"></div>`;
-   body.scrollTop=0;const on=chips.querySelector(".on");if(on)on.scrollIntoView({inline:"center",block:"nearest"})};
+   body.scrollTop=0;const on=chips.querySelector(".on");if(on)on.scrollIntoView({inline:"center",block:"nearest"});if(cur.k=="groc"&&cq.value.trim())crun()};
   // Beshr 2026-11-24: the window grows out of the tapped category tile and shrinks back into it (no side slide)
    let src=null;const EZ="cubic-bezier(.3,.6,.2,1)";
    const rectIn=el=>{const a=el.getBoundingClientRect(),c=cw.getBoundingClientRect(),k=c.width/cw.offsetWidth||1;return `inset(${(a.top-c.top)/k}px ${(c.right-a.right)/k}px ${(c.bottom-a.bottom)/k}px ${(a.left-c.left)/k}px round 14px)`};
    const open=(k,el)=>{src=el;fill(k);const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);cw.style.left=cw.style.right=-off+"px";
     cw.style.transition="none";cw.classList.add("on","grow");cw.setAttribute("aria-hidden","false");cw.style.clipPath=el?rectIn(el):"inset(0)";cw.offsetWidth;
     cw.style.transition=`clip-path .46s ${EZ}`;cw.style.clipPath="inset(0px 0px 0px 0px round 0px)";requestAnimationFrame(()=>cw.classList.remove("grow"))};
-   const shut=()=>{cw.classList.add("grow");cw.style.transition=`clip-path .38s ${EZ}`;cw.style.clipPath=src?rectIn(src):"inset(50% 50% 50% 50%)";
+   const shut=()=>{cq.value="";cx.hidden=true;cq.blur();cw.classList.add("grow");cw.style.transition=`clip-path .38s ${EZ}`;cw.style.clipPath=src?rectIn(src):"inset(50% 50% 50% 50%)";
     setTimeout(()=>{cw.classList.remove("on","grow");cw.style.clipPath="";cw.setAttribute("aria-hidden","true")},380)};
    window._cwSt=()=>cw.classList.contains("on")&&cur?{k:cur.k,who}:null;window._cwOpen=(k,w)=>{who=w||"m";fill(k);who=w||"m";fill(k);src=document.querySelector(`.ctile[data-cat="${k}"]`);const sc=app.getBoundingClientRect().width/(window.AW||393)||1,off=Math.max(0,(document.documentElement.clientWidth/sc-(window.AW||393))/2);cw.style.left=cw.style.right=-off+"px";cw.style.transition="none";cw.style.clipPath="";cw.classList.add("on");cw.setAttribute("aria-hidden","false")};
    seg.onclick=ev=>{const b=ev.target.closest("[data-who]");if(b&&b.dataset.who!=who){who=b.dataset.who;fill(cur.k);body.animate([{opacity:0},{opacity:1}],{duration:220})}};
